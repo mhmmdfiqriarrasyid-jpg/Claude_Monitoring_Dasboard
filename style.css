@@ -11863,7 +11863,15 @@ tr.tw-hide { display: none !important; }
 .sidebar__nav .nav-group__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nav-group__chev { margin-left: auto; flex-shrink: 0; transition: transform .18s ease; opacity: .7; }
 .nav-group--folded .nav-group__chev { transform: rotate(-90deg); }
-.nav-group--folded > .nav__link { display: none !important; }
+/* 2.51.1: the links slide open and shut (rows 0fr ↔ 1fr), fading and dropping in slightly. */
+.nav-group__items {
+    display: grid; grid-template-rows: 1fr; opacity: 1;
+    transition: grid-template-rows .24s cubic-bezier(.2, .7, .2, 1), opacity .2s ease;
+}
+.nav-group__inner { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.nav-group__inner > .nav__link { transition: transform .24s cubic-bezier(.2, .7, .2, 1); }
+.nav-group--folded > .nav-group__items { grid-template-rows: 0fr; opacity: 0; }
+.nav-group--folded > .nav-group__items .nav__link { transform: translateY(-6px); }
 /* What waits behind a folded heading (Team, Purchase, Tickets…), summed. */
 .nav-group__sum {
     min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--accent); color: #fff;
@@ -11871,4 +11879,6 @@ tr.tw-hide { display: none !important; }
     font-variant-numeric: tabular-nums;
 }
 .nav-group__sum::after { content: attr(data-n); }
-@media (prefers-reduced-motion: reduce) { .nav-group__chev, .sidebar__nav .nav-group__toggle { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .nav-group__chev, .sidebar__nav .nav-group__toggle, .nav-group__items, .nav-group__inner > .nav__link { transition: none; }
+}

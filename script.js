@@ -171,7 +171,7 @@ let authInitialized = false;
 // MAJOR.MINOR.PATCH (from v186 = 2.8.0). PATCH: a small fix or tweak.
 // MINOR: a new feature. MAJOR: a redesign or a change people must relearn.
 // Bump it together with CACHE_NAME in service-worker.js.
-const APP_VERSION = 'v2.51.0';
+const APP_VERSION = 'v2.51.1';
 
 // ---- Error log (2.19.0) ----
 // Errors in this app's own code, on anyone's device, are written to
@@ -2087,6 +2087,12 @@ function initNavGroups() {
         label.tabIndex = 0;
         label.classList.add('nav-group__toggle');
         label.insertAdjacentHTML('beforeend', '<span class="nav-group__sum" hidden></span><svg class="nav-group__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
+        // 2.51.1: the links move into a box that slides open and shut (style.css .nav-group__items).
+        const box = document.createElement('div'), inner = document.createElement('div');
+        box.className = 'nav-group__items'; box.id = label.id + 'Items'; inner.className = 'nav-group__inner';
+        [...grp.children].filter(el => el !== label).forEach(el => inner.appendChild(el));
+        box.appendChild(inner); grp.appendChild(box);
+        label.setAttribute('aria-controls', box.id);
         const toggle = () => toggleNavGroup(label.id);
         label.addEventListener('click', toggle);
         label.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
@@ -2120,6 +2126,9 @@ function navGroupsSync() {
             if (!label) return;
             const fold = folded.has(label.id) && !grp.querySelector('.nav__link.active');
             if (grp.classList.contains('nav-group--folded') !== fold) grp.classList.toggle('nav-group--folded', fold);
+            // A folded box cannot be reached with Tab or read aloud.
+            const box = grp.querySelector(':scope > .nav-group__items');
+            if (box && box.inert !== fold) box.inert = fold;
             if (label.getAttribute('aria-expanded') !== String(!fold)) label.setAttribute('aria-expanded', String(!fold));
             const sum = label.querySelector('.nav-group__sum');
             let n = 0;
