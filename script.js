@@ -171,7 +171,7 @@ let authInitialized = false;
 // MAJOR.MINOR.PATCH (from v186 = 2.8.0). PATCH: a small fix or tweak.
 // MINOR: a new feature. MAJOR: a redesign or a change people must relearn.
 // Bump it together with CACHE_NAME in service-worker.js.
-const APP_VERSION = 'v2.50.0';
+const APP_VERSION = 'v2.51.0';
 
 // ---- Error log (2.19.0) ----
 // Errors in this app's own code, on anyone's device, are written to
@@ -762,6 +762,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     setupEventListeners();
     setupKeyboardShortcuts();
+    initNavGroups();   // 2.51.0: side menu categories fold
     showAppVersion();
     watchConnection();
     registerServiceWorker();
@@ -2070,6 +2071,71 @@ function goNav(view, group) {
 // phone's bottom bar — and the phone's top row names the page. Pages without
 // a button of their own in the bottom bar are reached through More, so More
 // lights up for them.
+// ---- Side menu categories open and close (2.51.0) ----
+// Fleet / Operations / Admin each fold like a dropdown under its heading. The category of the
+// page on screen always stays open; what someone folded is remembered on this device. A folded
+// category shows the sum of its links' badges on its heading, so nothing waiting is hidden.
+const NAV_FOLD_KEY = 'otNavFolded';
+function _navFolded() { try { const v = JSON.parse(localStorage.getItem(NAV_FOLD_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
+function _navSaveFolded(list) { try { localStorage.setItem(NAV_FOLD_KEY, JSON.stringify(list)); } catch (_) {} }
+function initNavGroups() {
+    document.querySelectorAll('.sidebar__nav .nav-group').forEach(grp => {
+        const label = grp.querySelector(':scope > .nav-group__label');
+        if (!label || label.dataset.fold) return;
+        label.dataset.fold = '1';
+        label.setAttribute('role', 'button');
+        label.tabIndex = 0;
+        label.classList.add('nav-group__toggle');
+        label.insertAdjacentHTML('beforeend', '<span class="nav-group__sum" hidden></span><svg class="nav-group__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
+        const toggle = () => toggleNavGroup(label.id);
+        label.addEventListener('click', toggle);
+        label.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    });
+    // Badges change all over the app: the folded headings follow them.
+    const nav = document.querySelector('.sidebar__nav');
+    if (nav && !nav.dataset.foldWatch) {
+        nav.dataset.foldWatch = '1';
+        new MutationObserver(() => navGroupsSync()).observe(nav, { subtree: true, characterData: true, childList: true, attributes: true, attributeFilter: ['style'] });
+    }
+    navGroupsSync();
+}
+function toggleNavGroup(id) {
+    const grp = document.getElementById(id) && document.getElementById(id).closest('.nav-group');
+    if (!grp) return;
+    // The category of the page on screen cannot be folded away.
+    if (grp.querySelector('.nav__link.active') && !grp.classList.contains('nav-group--folded')) return;
+    const folded = _navFolded().filter(x => x !== id);
+    if (!grp.classList.contains('nav-group--folded')) folded.push(id);
+    _navSaveFolded(folded);
+    navGroupsSync();
+}
+let _navSyncing = false;
+function navGroupsSync() {
+    if (_navSyncing) return;
+    _navSyncing = true;
+    try {
+        const folded = new Set(_navFolded());
+        document.querySelectorAll('.sidebar__nav .nav-group').forEach(grp => {
+            const label = grp.querySelector(':scope > .nav-group__label[data-fold]');
+            if (!label) return;
+            const fold = folded.has(label.id) && !grp.querySelector('.nav__link.active');
+            if (grp.classList.contains('nav-group--folded') !== fold) grp.classList.toggle('nav-group--folded', fold);
+            if (label.getAttribute('aria-expanded') !== String(!fold)) label.setAttribute('aria-expanded', String(!fold));
+            const sum = label.querySelector('.nav-group__sum');
+            let n = 0;
+            if (fold) grp.querySelectorAll('.nav__link .nav__badge').forEach(bd => {
+                const link = bd.closest('.nav__link');
+                if (link.style.display === 'none' || bd.style.display === 'none' || bd.hidden) return;
+                n += parseInt(bd.textContent, 10) || 0;
+            });
+            // Drawn from data-n (CSS), so the heading's own text stays just its name.
+            const txt = n ? String(n) : '';
+            if (sum && (sum.dataset.n || '') !== txt) { sum.dataset.n = txt; sum.setAttribute('aria-label', n ? `${n} waiting` : ''); }
+            if (sum && sum.hidden !== !n) sum.hidden = !n;
+        });
+    } finally { _navSyncing = false; }
+}
+
 function markActiveNav() {
     const mark = (el, on) => {
         el.classList.toggle('active', on);
@@ -2084,6 +2150,7 @@ function markActiveNav() {
     });
     const more = document.querySelector('.bottom-nav__more');
     if (more) more.classList.toggle('active', !inBar);
+    if (typeof navGroupsSync === 'function') navGroupsSync();
     const title = document.getElementById('topbarTitle');
     const name = document.querySelector(`.nav__link[data-view="${currentView}"] .nav__text`);
     if (title) title.textContent = name ? name.textContent : 'Dashboard';

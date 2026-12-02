@@ -11853,3 +11853,22 @@ tr.tw-hide { display: none !important; }
     .view > .units-filters, .view .adm-filters, .view > .dmg-filters, .view > .bast-toolbar, .view .fp-filterbar,
     .data-table .tw-pin-col { position: static; box-shadow: none; }
 }
+
+/* ==================== Side menu categories fold (2.51.0, initNavGroups) ==================== */
+.sidebar__nav .nav-group__toggle {
+    display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
+    border-radius: 8px; transition: color .15s ease, background-color .15s ease;
+}
+.sidebar__nav .nav-group__toggle:hover { color: var(--text-secondary); background: var(--bg); }
+.sidebar__nav .nav-group__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nav-group__chev { margin-left: auto; flex-shrink: 0; transition: transform .18s ease; opacity: .7; }
+.nav-group--folded .nav-group__chev { transform: rotate(-90deg); }
+.nav-group--folded > .nav__link { display: none !important; }
+/* What waits behind a folded heading (Team, Purchase, Tickets…), summed. */
+.nav-group__sum {
+    min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--accent); color: #fff;
+    font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; letter-spacing: 0; text-transform: none;
+    font-variant-numeric: tabular-nums;
+}
+.nav-group__sum::after { content: attr(data-n); }
+@media (prefers-reduced-motion: reduce) { .nav-group__chev, .sidebar__nav .nav-group__toggle { transition: none; } }

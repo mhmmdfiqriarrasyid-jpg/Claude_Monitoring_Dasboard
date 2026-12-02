@@ -593,6 +593,10 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   pertama saat dibuka. Pilihan **Work place: Field / Office** (`place`): Office
   = deskripsi + minimal 1 foto, tanpa paddock. Tabel menandai Office; CSV
   menambah kolom *Work Place*. **Perlu publish ulang `firestore.rules`.**
+  **2.51.0 — Menu samping per kategori bisa dibuka-tutup**: judul Fleet / Operations / Admin
+  menjadi dropdown (klik atau Enter). Kategori halaman yang sedang dibuka selalu terbuka;
+  pilihan diingat per perangkat; kategori yang tertutup menampilkan jumlah badge di dalamnya
+  (mis. Team, Purchase, Tickets) agar tidak ada yang terlewat.
   **2.50.0 — Pinned bars**: bar pencarian/filter daftar (Units, Damage, Warehouse, BAST,
   Tickets, Projects, Purchase, Inspection) menempel di atas saat halaman di-scroll — di tablet
   dan desktop, dengan bayangan tipis saat menempel; header tabel menempel tepat di bawahnya.
