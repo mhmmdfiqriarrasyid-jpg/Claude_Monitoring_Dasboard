@@ -11882,3 +11882,6 @@ tr.tw-hide { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
     .nav-group__chev, .sidebar__nav .nav-group__toggle, .nav-group__items, .nav-group__inner > .nav__link { transition: none; }
 }
+
+/* 2.51.2: the unit list refused by the server — a red dot, not a green one. */
+.status-dot.status-dot--error { background: var(--danger, #d92d20) !important; box-shadow: none; animation: none; }

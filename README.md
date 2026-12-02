@@ -593,6 +593,10 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   pertama saat dibuka. Pilihan **Work place: Field / Office** (`place`): Office
   = deskripsi + minimal 1 foto, tanpa paddock. Tabel menandai Office; CSV
   menambah kolom *Work Place*. **Perlu publish ulang `firestore.rules`.**
+  **2.51.2 — status Cloud jujur**: bila daftar unit dari Firestore terputus, titik status tidak
+  lagi tetap hijau. Gangguan sementara (jaringan/server) → "Cloud offline — reconnecting",
+  menyambung ulang sendiri (10 s, 30 s, 60 s…). Ditolak server (rules/akses) → titik merah
+  "Cloud refused — reload". Sebabnya tercatat di Admin → Error log (`units-listen`).
   **2.51.1**: buka/tutup kategori menu samping beranimasi (menu turun/naik sambil memudar,
   panah berputar); mati otomatis bila perangkat memilih "kurangi gerakan".
   **2.51.0 — Menu samping per kategori bisa dibuka-tutup**: judul Fleet / Operations / Admin

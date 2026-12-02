@@ -171,7 +171,7 @@ let authInitialized = false;
 // MAJOR.MINOR.PATCH (from v186 = 2.8.0). PATCH: a small fix or tweak.
 // MINOR: a new feature. MAJOR: a redesign or a change people must relearn.
 // Bump it together with CACHE_NAME in service-worker.js.
-const APP_VERSION = 'v2.51.1';
+const APP_VERSION = 'v2.51.2';
 
 // ---- Error log (2.19.0) ----
 // Errors in this app's own code, on anyone's device, are written to
@@ -13337,8 +13337,8 @@ function applyCloudUnitsSnapshot(units) {
         // Update connection indicator
         const dot = document.getElementById('connectionDot');
         const lbl = document.getElementById('connectionLabel');
-        if (dot) dot.classList.add('connected');
-        if (lbl) lbl.textContent = `Cloud · ${globalData.length} units`;
+        if (dot) { dot.classList.add('connected'); dot.classList.remove('status-dot--error'); }
+        if (lbl) { lbl.textContent = `Cloud · ${globalData.length} units`; lbl.removeAttribute('title'); }
 
         // Re-render whichever view is visible
         if (currentView === 'dashboard') {
@@ -13888,6 +13888,35 @@ function deleteDamageComponent(id) {
     );
 }
 
+// ---- The units listener (2.51.2) ----
+// A Firestore listener that fails stops for good: before, the pill said "Cloud offline" next to a
+// green dot and the page stayed on old data until reloaded. Now the dot turns grey/red, the reason
+// is shown and written to the Error log, and a passing failure (network, server busy) listens
+// again after 10 s, 30 s, 60 s… A refusal (rules or access) waits for a reload.
+let _unitsRetry = 0, _unitsRetryTimer = 0;
+function subscribeUnitsLive() {
+    if (!window.cloud || !window.cloud.subscribeUnits) return;
+    if (cloudUnitsUnsub) { try { cloudUnitsUnsub(); } catch (_) {} cloudUnitsUnsub = null; }
+    cloudUnitsUnsub = window.cloud.subscribeUnits(list => { _unitsRetry = 0; applyCloudUnitsSnapshot(list); }, unitsListenFailed, scopeQueryGroup());
+}
+function unitsListenFailed(err) {
+    const code = String((err && err.code) || 'unknown').replace(/^firestore\//, '');
+    const refused = code === 'permission-denied' || code === 'unauthenticated';
+    const dot = document.getElementById('connectionDot'), lbl = document.getElementById('connectionLabel');
+    if (dot) { dot.classList.remove('connected'); dot.classList.toggle('status-dot--error', refused); }
+    if (lbl) {
+        lbl.textContent = refused ? 'Cloud refused — reload' : 'Cloud offline — reconnecting';
+        lbl.title = refused ? `The server refused the unit list (${code}): the Firestore rules or this account's access. Reload the page; if it stays, check Admin → Error log.`
+            : `The unit list stopped (${code}). Trying again by itself; the data shown may be out of date.`;
+    }
+    if (typeof reportClientError === 'function') reportClientError('units-listen', `Units listener stopped: ${code}`, String((err && err.message) || '').slice(0, 300), '');
+    if (refused || !cloudInitialized) return;
+    clearTimeout(_unitsRetryTimer);
+    const wait = [10, 30, 60, 120][Math.min(_unitsRetry, 3)] * 1000;
+    _unitsRetry++;
+    _unitsRetryTimer = setTimeout(() => { if (cloudInitialized) subscribeUnitsLive(); }, wait);
+}
+
 function initCloudSync() {
     if (cloudInitialized) return;
     if (!window.cloud?.isReady) return;
@@ -13900,10 +13929,7 @@ function initCloudSync() {
     const canMigrate = currentUserDoc && currentUserDoc.role === 'owner';
 
     const startSubscriptions = () => {
-        cloudUnitsUnsub = window.cloud.subscribeUnits(applyCloudUnitsSnapshot, err => {
-            const lbl = document.getElementById('connectionLabel');
-            if (lbl) lbl.textContent = 'Cloud offline';
-        }, scopeQueryGroup());
+        subscribeUnitsLive();
         // Implements and licences are agricultural; a heavy-equipment-only
         // account does not read them (the rules refuse it anyway).
         if (unitScopeAllows('tractor')) cloudImplUnsub = window.cloud.subscribeImplements(applyCloudImplementsSnapshot, err => {
@@ -14227,6 +14253,7 @@ function tearDownCloudSync(opts) {
     // Photo caches belong to the session: the next account on this browser,
     // or this one later, must fetch what is on the server now.
     try { _wlPhotoCache.clear(); _leaveDocCache.clear(); _dmgPhotoCache.clear(); _dmgAfterCache.clear(); _fuelPhotoCache.clear(); } catch (_) {}
+    clearTimeout(_unitsRetryTimer); _unitsRetry = 0;
     if (cloudUnitsUnsub) { try { cloudUnitsUnsub(); } catch (_) {} cloudUnitsUnsub = null; }
     if (cloudImplUnsub) { try { cloudImplUnsub(); } catch (_) {} cloudImplUnsub = null; }
     if (cloudDamageUnsub) { try { cloudDamageUnsub(); } catch (_) {} cloudDamageUnsub = null; }
