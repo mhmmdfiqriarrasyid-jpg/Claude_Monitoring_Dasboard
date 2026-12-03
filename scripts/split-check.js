@@ -20,7 +20,7 @@
 //
 //   node scripts/split-check.js --against <git-ref>
 //
-// which compares script.js + js parts now with script.js at <git-ref>.
+// which compares script.js + its js/ parts now with the same at <git-ref>.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -186,10 +186,10 @@ function analyse(root = ROOT) {
 }
 
 // script.js + its parts (index.html order), the lines a part adds left out.
-function joinedParts(root = ROOT) {
-    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-    const srcs = classicScripts(html).filter(s => s.src === 'script.js' || s.part).map(s => s.src);
-    return srcs.map(src => stripPartLines(fs.readFileSync(path.join(root, src), 'utf8'))).join('');
+// read(file) gives a file's text: from disk by default, or from a git ref.
+function joinedParts(root = ROOT, read = f => fs.readFileSync(path.join(root, f), 'utf8')) {
+    const srcs = classicScripts(read('index.html')).filter(s => s.src === 'script.js' || s.part).map(s => s.src);
+    return srcs.map(src => stripPartLines(read(src))).join('');
 }
 
 module.exports = { classicScripts, analyse, joinedParts, stripPartLines, loadTimeRefs };
@@ -198,9 +198,9 @@ if (require.main === module) {
     const i = process.argv.indexOf('--against');
     if (i > 0) {
         const ref = process.argv[i + 1];
-        const before = execFileSync('git', ['show', `${ref}:script.js`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+        const before = joinedParts(ROOT, f => execFileSync('git', ['show', `${ref}:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 }));
         const now = joinedParts();
-        if (before === now) console.log(`OK  script.js + bagian di js/ identik dengan script.js di ${ref}`);
+        if (before === now) console.log(`OK  script.js + bagian di js/ identik dengan isinya di ${ref}`);
         else {
             const a = before.split('\n'), b = now.split('\n');
             let n = 0; while (n < a.length && a[n] === b[n]) n++;
