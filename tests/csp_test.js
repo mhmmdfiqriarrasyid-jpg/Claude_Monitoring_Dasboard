@@ -9,10 +9,12 @@ const { launch, BASE_URL } = require('./_env');
     const T = []; const t = (n, g, w) => T.push({ n, g, w, pass: JSON.stringify(g) === JSON.stringify(w) });
     const root = path.join(__dirname, '..');
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-    const js = fs.readFileSync(path.join(root, 'script.js'), 'utf8');
+    // 2.51.3: every app script, not only script.js (it is split into js/ parts).
+    const appJs = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]).filter(s => !/^https?:/.test(s) && !s.startsWith('vendor/'));
+    const js = appJs.map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
     const ext = [...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="(https?:[^"]+)"/g)].map(m => m[1]);
     t('index.html: tidak ada script/stylesheet dari luar', ext, []);
-    t('script.js: tidak memuat dari CDN', /cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com/.test(js), false);
+    t('script aplikasi: tidak memuat dari CDN', /cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com/.test(js), false);
     const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
     t('CSP terpasang', !!csp, true);
     t('CSP: object-src none, base-uri self', /object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp), true);

@@ -13,7 +13,19 @@
 
 ## Versioning
 - Semver: patch for small changes, minor for features.
-- Always bump `APP_VERSION` (script.js) and `CACHE_NAME` (service-worker.js) together.
+- Always bump `APP_VERSION` (js/version.js) and `CACHE_NAME` (service-worker.js) together.
+
+## script.js is split into parts (since 2.51.3)
+- script.js is the core; parts of it live in `js/*.js`, loaded right after it as classic scripts
+  (`<script src="js/x.js" data-part="x">`), all sharing one global scope. Plan:
+  https://claude.ai/artifact/M6P7kKDtuwV5iq4mq2vU72
+- A part starts with `// @part <name> — <what>` and its LAST line is `__otPartLoaded('<name>');`.
+  A new part also goes into service-worker.js `CORE` and `NETWORK_FIRST_PATHS`.
+- Never declare a top-level name that another app script already declares, and never use, at load
+  time, a name from a file that loads later (wrap it in a function or DOMContentLoaded).
+  `node scripts/split-check.js` checks both; `tests/split_test.js` runs it in the suite.
+- Moving code into a part is its own commit, verbatim, nothing else changed. Prove it with
+  `node scripts/split-check.js --against HEAD` before committing.
 
 ## Tests
 - Full suite: `PORT=8797 npm test` (all must pass before a push).
