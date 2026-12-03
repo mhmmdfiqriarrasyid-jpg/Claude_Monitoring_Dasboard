@@ -20,7 +20,15 @@ Tidak ada langkah build. Berkas yang diedit langsung tampil setelah reload.
 ## Deploy
 
 Aplikasi ini dilayani **GitHub Pages dari branch kerja**, bukan dari `main`.
-Cukup push ke branch tersebut; Pages membangun ulang dalam satu-dua menit.
+Push ke branch tersebut menjalankan workflow **Tests**
+(`.github/workflows/tests.yml`). Job `deploy` baru menerbitkan situs **setelah
+job `browser` dan `rules` lulus**; kalau ada tes yang gagal, situs live tetap di
+versi sebelumnya. Hitung sekitar 6–8 menit dari push sampai situs berubah.
+
+Syarat di GitHub: **Settings → Pages → Build and deployment → Source =
+"GitHub Actions"**, dan environment `github-pages` (Settings → Environments)
+harus mengizinkan branch kerja ini. Kalau Source dikembalikan ke
+"Deploy from a branch", Pages kembali menerbitkan setiap push tanpa menunggu tes.
 
 Setelah deploy, **lihat pojok kanan bawah halaman**. Di situ tertulis versi yang
 sedang berjalan, misalnya `v96`. Kalau angkanya belum berubah setelah Anda
