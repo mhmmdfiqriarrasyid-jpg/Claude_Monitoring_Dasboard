@@ -959,6 +959,28 @@ window.cloud = {
         const snap = await getDoc(doc(db, USERS_COL, uid));
         return snap.exists() ? snap.data() : null;
     },
+    // 2.51.6: the profile read at sign-in. A connection that stalls (seen as
+    // ERR_HTTP2_PING_FAILED on office Wi-Fi) held the sign-in on "Signing you
+    // in…" until the 45 s safety net dropped it back to the form. After
+    // waitMs, the copy this device kept from an earlier sign-in is used, if
+    // there is one; the server's answer still arrives through the account's
+    // own listener (watchOwnUserDoc), and the rules decide what is readable
+    // either way. With no copy here, wait for the server.
+    async getUserDocQuick(uid, waitMs) {
+        const ref = doc(db, USERS_COL, uid);
+        const server = getDoc(ref).then(s => (s.exists() ? s.data() : null));
+        if (!FS.getDocFromCache) return server;
+        let timer;
+        const cached = new Promise(resolve => {
+            timer = setTimeout(async () => {
+                try {
+                    const s = await FS.getDocFromCache(ref);
+                    if (s.exists()) { console.warn('[auth] profile from this device — the server is slow to answer'); resolve(s.data()); }
+                } catch (_) { /* not on this device: keep waiting for the server */ }
+            }, waitMs || 8000);
+        });
+        try { return await Promise.race([server, cached]); } finally { clearTimeout(timer); }
+    },
     async createUserDoc(user, displayName) {
         const isOwner = this.isOwnerAccount(user);
         const data = {

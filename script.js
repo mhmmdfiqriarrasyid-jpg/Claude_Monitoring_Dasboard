@@ -1815,7 +1815,17 @@ function setAuthBusy(formId, label, text, hint) {
     setFormBusy(formId, true, label);
     clearTimeout(_authBusyTimer);
     // Safety net: never leave the overlay up if no screen ever follows.
-    _authBusyTimer = setTimeout(releaseAuthBusy, 45000);
+    // 2.51.6: and say why the form is back. Without a word it looked as if
+    // the sign-in had failed, and people typed their password again while the
+    // first sign-in was still on its way (it still finishes if it gets through).
+    _authBusyTimer = setTimeout(() => {
+        if (!_authBusy) return;
+        releaseAuthBusy();
+        showAuthError(formId === 'signUpForm' ? 'signUpError' : 'signInError',
+            'This is taking much longer than usual: the connection to the Firebase / Google servers is not getting through. '
+            + 'Keep this page open — you are let in as soon as it does — or try another network (a phone hotspot, for example). '
+            + 'If it only happens on one Wi-Fi, its firewall may be blocking *.googleapis.com, www.gstatic.com or www.google.com.');
+    }, 45000);
 }
 function releaseAuthBusy() {
     clearTimeout(_authBusyTimer);
@@ -14172,7 +14182,9 @@ function setupAuth() {
         // Look up (or create) the Firestore profile document for this user.
         let profile;
         try {
-            profile = await window.cloud.getUserDoc(user.uid);
+            profile = window.cloud.getUserDocQuick
+                ? await window.cloud.getUserDocQuick(user.uid, 8000)
+                : await window.cloud.getUserDoc(user.uid);
             if (!profile) {
                 profile = await window.cloud.createUserDoc(user);
             } else if ((window.cloud.isOwnerAccount ? window.cloud.isOwnerAccount(user) : window.cloud.isOwnerEmail(user.email)) &&
@@ -14590,6 +14602,9 @@ function showPendingGate(email) {
 
 function hideAuthGates() {
     releaseAuthBusy();
+    // A "taking longer than usual" note from a sign-in that did get through.
+    showAuthError('signInError', '');
+    showAuthError('signUpError', '');
     document.getElementById('authGate').style.display = 'none';
     document.getElementById('pendingGate').style.display = 'none';
     document.body.classList.remove('auth-blocked');
