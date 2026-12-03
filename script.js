@@ -26669,6 +26669,23 @@ function renameMasterValue(v) {
     _afterDataFix();
 }
 
+// ---- Data Check ----
+function dcNotInMasterLists() {
+    const out = [];
+    MASTER_KINDS.forEach(kind => {
+        // Damage types only add choices; a type outside the list is not wrong.
+        // Job types live on reports that are often locked once approved.
+        if (kind === 'damageType' || kind === 'jobType' || kind === 'learnCategory' || kind === 'uom' || kind === 'jobCategory' || kind === 'department' || kind === 'ticketCategory' || !masterListActive(kind)) return;
+        [...masterUsage(kind).entries()].filter(([v]) => !masterMatch(kind, v)).sort((a, b) => b[1] - a[1]).forEach(([v, n]) => {
+            out.push(dc('master-luar', `${MASTER_DEF[kind].label}: ${v}`,
+                `${n} ${MASTER_USED_NOUN[kind]}(s) — not in the ${MASTER_DEF[kind].label} list`,
+                kind === 'brand' || kind === 'implGroup' ? 'implements' : kind === 'deviceType' ? 'warehouse' : kind === 'company' ? 'team' : kind === 'heavyBrand' ? 'editUnits:heavy' : 'editUnits',
+                MASTER_MERGE_FIELD[kind] ? { merge: { field: MASTER_MERGE_FIELD[kind], values: [v] } } : {}));
+        });
+    });
+    return out;
+}
+
 // ============================================================
 // PADDOCKS (2.10.0)
 // ------------------------------------------------------------
@@ -26955,23 +26972,6 @@ function savePaddockImport() {
     _pdImport = null;
     showToast(`${n} paddocks saved for ${picks.map(x => x.company).join(', ')}`, 'success');
     renderMasterLists();
-}
-
-// ---- Data Check ----
-function dcNotInMasterLists() {
-    const out = [];
-    MASTER_KINDS.forEach(kind => {
-        // Damage types only add choices; a type outside the list is not wrong.
-        // Job types live on reports that are often locked once approved.
-        if (kind === 'damageType' || kind === 'jobType' || kind === 'learnCategory' || kind === 'uom' || kind === 'jobCategory' || kind === 'department' || kind === 'ticketCategory' || !masterListActive(kind)) return;
-        [...masterUsage(kind).entries()].filter(([v]) => !masterMatch(kind, v)).sort((a, b) => b[1] - a[1]).forEach(([v, n]) => {
-            out.push(dc('master-luar', `${MASTER_DEF[kind].label}: ${v}`,
-                `${n} ${MASTER_USED_NOUN[kind]}(s) — not in the ${MASTER_DEF[kind].label} list`,
-                kind === 'brand' || kind === 'implGroup' ? 'implements' : kind === 'deviceType' ? 'warehouse' : kind === 'company' ? 'team' : kind === 'heavyBrand' ? 'editUnits:heavy' : 'editUnits',
-                MASTER_MERGE_FIELD[kind] ? { merge: { field: MASTER_MERGE_FIELD[kind], values: [v] } } : {}));
-        });
-    });
-    return out;
 }
 
 // ============================================================
