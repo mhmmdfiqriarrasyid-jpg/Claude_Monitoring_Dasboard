@@ -7,7 +7,9 @@
   successful result looks like after each, and what to answer to any prompt.
 - Never use or repeat credentials, passwords or secret keys the owner pastes in chat. Only the
   public reCAPTCHA site key belongs in code.
-- When `firestore.rules` changes, send the file and remind the owner to Publish it.
+- When `firestore.rules` or `storage.rules` changes, give the owner the Cloud Shell steps in README
+  ("Firestore & Storage rules — deploy lewat CLI"): `node scripts/rules-diff.js`, then
+  `firebase deploy --only firestore:rules,storage`, then the diff again. No more Console paste.
 
 ## Versioning
 - Semver: patch for small changes, minor for features.

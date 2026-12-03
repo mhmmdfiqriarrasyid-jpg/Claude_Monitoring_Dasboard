@@ -46,19 +46,34 @@ tidak naik, service worker tidak akan mengambil berkas baru.
 
 ---
 
-## ⚠️ Firestore rules — langkah yang paling sering terlewat
+## ⚠️ Firestore & Storage rules — deploy lewat CLI
 
-`firestore.rules` **tidak ikut ter-deploy** bersama aplikasi. Berkas itu harus
-di-paste manual:
+`firestore.rules` dan `storage.rules` **tidak ikut ter-deploy** bersama
+aplikasi (GitHub Pages). Sejak 2026-12-03 keduanya di-deploy dari **Google
+Cloud Shell** dengan Firebase CLI, bukan lagi di-paste di Console. Jangan
+mengedit rules langsung di Console lagi: deploy berikutnya akan menimpanya.
 
-> Firebase Console → Firestore Database → Rules → tempel seluruh isi
-> `firestore.rules` → **Publish**
+Di Cloud Shell, sebagai owner project, satu perintah per langkah:
 
-**Publish ulang setiap kali:**
+1. `cd ~/ot` (clone dulu bila belum ada, lihat `functions/README.md`)
+2. `git pull`
+3. `node scripts/rules-diff.js` — membandingkan rules **live** dengan repo
+   (hanya membaca). `✔ SAME` = tidak perlu deploy; `✘ DIFFER` menampilkan
+   diff: baris `-` hanya ada di live, `+` hanya ada di repo. Kalau ada baris
+   `-` yang memang dibutuhkan, masukkan dulu ke repo sebelum deploy.
+4. `npx -y firebase-tools@latest deploy --only firestore:rules,storage --project ot-monitoring-tractor`
+5. `node scripts/rules-diff.js` lagi — keduanya harus `✔ SAME`.
+
+Deploy dulu mengompilasi rules; kalau ada error sintaks, tidak ada yang
+berubah di server. Rollback: Firebase Console → Rules → riwayat versi di
+sebelah kiri → pilih versi lama → Publish (atau `git checkout <commit> --
+firestore.rules` lalu deploy).
+
+**Deploy ulang setiap kali:**
 
 - ada koleksi Firestore baru,
 - ada area akses baru di `ACCESS_AREAS` (`script.js`),
-- aturan tulis sebuah koleksi berubah.
+- aturan tulis sebuah koleksi atau path Storage berubah.
 
 Kalau terlewat, aplikasinya tetap terbuka dan tombolnya tetap ada, tetapi
 penyimpanan ditolak diam-diam oleh server. Beberapa halaman menampilkan spanduk
@@ -219,7 +234,7 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
 | `script.js` | Seluruh logika aplikasi |
 | `style.css` | Gaya, termasuk mode kartu untuk layar ponsel |
 | `firebase-init.js` | Jembatan Firebase → `window.cloud` |
-| `firestore.rules` | Aturan keamanan — **di-publish manual** |
+| `firestore.rules` | Aturan keamanan — **di-deploy lewat CLI** (`scripts/rules-diff.js` untuk cek) |
 | `service-worker.js` | Cache PWA; `CACHE_NAME` dinaikkan tiap deploy |
 | `tests/` | Uji browser |
 | `.claude/skills/` | Skill Claude Code (Ponytail v5.2.0, MIT): `/ponytail`, `/ponytail-review`, `/ponytail-audit`, `/ponytail-debt`, `/ponytail-gain`, `/ponytail-help`. Mode `/ponytail` hanya aktif bila dipanggil; asal dan perubahan lokal di `.claude/skills/ponytail/UPSTREAM.md` |
