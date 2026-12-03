@@ -9,6 +9,11 @@ const { launch, BASE_URL } = require('./_env');
     const page = await b.newPage({ viewport: { width: 390, height: 844 } });
     const errors = [];
     page.on('pageerror', e => { if (!/Chart is not defined/.test(e.message)) errors.push(e.message); });
+    // No real Firebase: with it, its auth listener reports "signed out" at some
+    // point during the fake clock's run and closes "Signing you in…" itself.
+    // The stub below is the only cloud this test talks to (same on a machine
+    // without access to gstatic and on CI, which has it).
+    await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, r => r.abort());
     await page.clock.install();
     await page.goto(BASE_URL + '/index.html', { waitUntil: 'load' });
     await page.clock.runFor(1000);
