@@ -46,6 +46,24 @@ const { launch, BASE_URL } = require('./_env');
     t('46 detik: form kembali dan bisa dipakai', [s.overlay, s.btnDisabled], [false, false]);
     t('46 detik: pesan menjelaskan koneksi ke server tidak tembus', [/much longer than usual/.test(s.err), /another network/.test(s.err), s.errShown], [true, true, 'block']);
 
+    const trace = await page.evaluate(() => localStorage.getItem('ot_signin_trace') || '');
+    t('46 detik: jejak langkah sign-in disimpan untuk log error', [/^Slow sign-in: submit 0\.0s → 45s-limit 4[56]\.\ds/.test(trace), /cache /.test(trace)], [true, true]);
+
+    // Sign-in lambat tapi lolos (20 detik): dilaporkan sekali ke log error.
+    const reported = await page.evaluate(async () => {
+        localStorage.removeItem('ot_signin_trace');
+        const sent = [];
+        window.cloud.logClientError = async r => { sent.push(r); };
+        currentUser = { uid: 'u', email: 'tim@x.id' };
+        signinTraceStart();
+        return sent;
+    });
+    await page.clock.runFor(20000);
+    const sent = await page.evaluate(() => { const out = []; window.cloud.logClientError = async r => { out.push(r); }; signinMark('auth'); signinTraceEnd('app'); return out.map(r => [r.kind, r.message]); });
+    t('sign-in 20 detik dilaporkan (kind signin, langkah tercatat)', [sent.length, sent[0] && sent[0][0], sent[0] && /submit 0\.0s → auth 20\.0s → app 20\.0s/.test(sent[0][1])], [1, 'signin', true]);
+    void reported;
+    await page.evaluate(() => { currentUser = null; });
+
     await page.evaluate(() => { window.__release(); hideAuthGates(); });
     await page.clock.runFor(100);
     s = await state();
