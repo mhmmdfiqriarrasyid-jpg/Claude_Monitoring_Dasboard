@@ -40,7 +40,7 @@ lama masih memegang berkas: buka DevTools → Application → Service Workers �
 
 ### Setiap deploy wajib menaikkan dua angka
 
-`APP_VERSION` di `script.js` dan `CACHE_NAME` di `service-worker.js` harus
+`APP_VERSION` di `js/version.js` dan `CACHE_NAME` di `service-worker.js` harus
 dinaikkan bersamaan. Keduanya menandai build yang sama; kalau `CACHE_NAME`
 tidak naik, service worker tidak akan mengambil berkas baru.
 
@@ -231,7 +231,9 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
 | Berkas | Isi |
 |---|---|
 | `index.html` | Seluruh tampilan: sembilan view dan semua modal |
-| `script.js` | Seluruh logika aplikasi |
+| `js/version.js` | `APP_VERSION`, dimuat paling awal; juga penanda bagian yang sudah termuat |
+| `script.js` | Inti logika aplikasi |
+| `js/*.js` | Bagian dari script.js yang dipisah (2.51.3+), dimuat tepat setelahnya; aturan di `CLAUDE.md` |
 | `style.css` | Gaya, termasuk mode kartu untuk layar ponsel |
 | `firebase-init.js` | Jembatan Firebase → `window.cloud` |
 | `firestore.rules` | Aturan keamanan — **di-deploy lewat CLI** (`scripts/rules-diff.js` untuk cek) |

@@ -171,7 +171,6 @@ let authInitialized = false;
 // MAJOR.MINOR.PATCH (from v186 = 2.8.0). PATCH: a small fix or tweak.
 // MINOR: a new feature. MAJOR: a redesign or a change people must relearn.
 // Bump it together with CACHE_NAME in service-worker.js.
-const APP_VERSION = 'v2.51.2';
 
 // ---- Error log (2.19.0) ----
 // Errors in this app's own code, on anyone's device, are written to
@@ -187,7 +186,7 @@ function reportClientError(kind, message, stack, source) {
         if (!msg) return;
         const where = `${source || ''} ${stack || ''}`;
         if (/chrome-extension:|moz-extension:|safari-extension:|ResizeObserver loop|^Script error\.?$/.test(`${msg} ${where}`)) return;
-        if (kind === 'error' && source && !/\/(script|firebase-init|service-worker)\.js|\/vendor\//.test(source)) return;
+        if (kind === 'error' && source && !/\/(script|firebase-init|service-worker|projects|tickets|bast|weeklyreport|calendar|models3d|models3d-viewer|tables|dailyCore)\.js|\/js\/[\w-]+\.js|\/vendor\//.test(source)) return;
         const key = `${msg}|${String(stack || '').split('\n')[1] || ''}`;
         if (_errSeen.has(key) || _errCount >= 20) return;
         _errSeen.add(key); _errCount++;
