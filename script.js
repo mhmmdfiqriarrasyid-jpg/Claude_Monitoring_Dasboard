@@ -20519,7 +20519,9 @@ async function openLearningBook(item, gen) {
     body.innerHTML = '<p class="lc-loading" id="lcLoading">Opening…</p>';
     document.getElementById('lcViewer').classList.add('open');
     try {
-        const [, bytes] = await Promise.all([import('./vendor/foliate/view.js'), loadLearningPdfBytes(item, p => {
+        // import() in a classic script resolves against the SCRIPT's URL, not the page's;
+        // anchored to the page so it keeps working from js/ once this code is a part.
+        const [, bytes] = await Promise.all([import(new URL('vendor/foliate/view.js', document.baseURI).href), loadLearningPdfBytes(item, p => {
             const el = document.getElementById('lcLoading'); if (el) el.textContent = `Loading ${Math.round(p * 100)}%…`;
         })]);
         if (gen !== _lcRenderGen) return;

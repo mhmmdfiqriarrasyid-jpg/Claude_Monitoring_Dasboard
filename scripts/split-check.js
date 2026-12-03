@@ -12,10 +12,14 @@
 //      files they are not, so that call becomes a ReferenceError). Code inside
 //      DOMContentLoaded handlers, event handlers and other callbacks runs after
 //      every script has loaded and is fine;
-//   3. a move changed nothing: script.js plus its parts in js/, joined in load
+//   3. no import() with a relative path: in a classic script it resolves against
+//      the script's own URL, so './vendor/x.js' from js/part.js means
+//      js/vendor/x.js. Anchor it to the page instead:
+//      import(new URL('vendor/x.js', document.baseURI).href);
+//   4. a move changed nothing: script.js plus its parts in js/, joined in load
 //      order, is exactly the script.js it was cut from.
 //
-// 1 and 2 run in the test suite (tests/split_test.js). 3 is run by hand on the
+// 1 to 3 run in the test suite (tests/split_test.js). 4 is run by hand on the
 // commit that moves code:
 //
 //   node scripts/split-check.js --against <git-ref>
@@ -182,7 +186,22 @@ function analyse(root = ROOT) {
             check(f, st, f.index, '');
         }
     }
-    return { files, duplicates, tooEarly: [...tooEarly] };
+    // import('./x.js') / import('../x.js'): relative to the script, not the page.
+    const relativeImports = [];
+    for (const f of files) {
+        (function walk(n) {
+            if (!n || typeof n.type !== 'string') return;
+            if (n.type === 'ImportExpression' && n.source.type === 'Literal' && /^\.\.?\//.test(String(n.source.value))) {
+                relativeImports.push(`${f.src}:${lineOf(f.text, n.start)} import('${n.source.value}')`);
+            }
+            for (const k of Object.keys(n)) {
+                const v = n[k];
+                if (Array.isArray(v)) v.forEach(walk);
+                else if (v && typeof v.type === 'string') walk(v);
+            }
+        })(f.ast);
+    }
+    return { files, duplicates, tooEarly: [...tooEarly], relativeImports };
 }
 
 // script.js + its parts (index.html order), the lines a part adds left out.
@@ -212,5 +231,6 @@ if (require.main === module) {
     console.log(`${r.files.length} file: ${r.files.map(f => f.src).join(', ')}`);
     console.log(r.duplicates.length ? `Nama ganda:\n  ${r.duplicates.join('\n  ')}` : 'Nama ganda: tidak ada');
     console.log(r.tooEarly.length ? `Dipakai sebelum dimuat:\n  ${r.tooEarly.join('\n  ')}` : 'Dipakai sebelum dimuat: tidak ada');
-    if (r.duplicates.length || r.tooEarly.length) process.exitCode = 1;
+    console.log(r.relativeImports.length ? `import() relatif (pakai document.baseURI):\n  ${r.relativeImports.join('\n  ')}` : 'import() relatif: tidak ada');
+    if (r.duplicates.length || r.tooEarly.length || r.relativeImports.length) process.exitCode = 1;
 }

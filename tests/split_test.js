@@ -21,6 +21,7 @@ const { analyse, classicScripts } = require('../scripts/split-check');
     const r = analyse(root);
     t('tidak ada nama tingkat atas yang dideklarasikan dua kali', r.duplicates, []);
     t('tidak ada yang dipakai saat dimuat sebelum file-nya dimuat', r.tooEarly, []);
+    t('tidak ada import() dengan path relatif (bergantung lokasi file script)', r.relativeImports, []);
 
     const scripts = classicScripts(html);
     t('js/version.js dimuat paling awal, sebelum script.js', scripts.slice(0, 2).map(s => s.src), ['js/version.js', 'script.js']);
