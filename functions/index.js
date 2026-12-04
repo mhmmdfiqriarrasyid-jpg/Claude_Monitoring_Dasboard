@@ -419,7 +419,7 @@ async function takeLicenseTurn(uid, owner) {
     });
 }
 
-exports.sendLicenseAlert = onCall({ region: REGION, secrets: SECRETS, enforceAppCheck: true }, async req => {
+exports.sendLicenseAlert = onCall({ region: REGION, secrets: SECRETS, enforceAppCheck: false }, async req => {
     if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first');
     const me = await userDoc(req.auth.uid);
     if (!mayEmail(req.auth.uid, me)) throw new HttpsError('permission-denied', 'No access to License Stock');
@@ -447,7 +447,7 @@ exports.sendLicenseAlert = onCall({ region: REGION, secrets: SECRETS, enforceApp
 // 2.15.1: the per-section buttons in Notification Settings.
 //   damage   — the newest damage record, as the alert would look, marked [Test]
 //   reminder — who has not sent the report of an ended shift, right now
-exports.sendNotificationNow = onCall({ region: REGION, secrets: SECRETS, enforceAppCheck: true, memory: '1GiB', timeoutSeconds: 300 }, async req => {
+exports.sendNotificationNow = onCall({ region: REGION, secrets: SECRETS, enforceAppCheck: false, memory: '1GiB', timeoutSeconds: 300 }, async req => {
     if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first');
     if (!isOwnerDoc(req.auth.uid, await userDoc(req.auth.uid))) throw new HttpsError('permission-denied', 'Only the Super Admin');
     const kind = req.data && req.data.kind;
@@ -477,7 +477,7 @@ exports.sendNotificationNow = onCall({ region: REGION, secrets: SECRETS, enforce
 });
 
 // 2.35.0: Server backups — owner only. action: 'list' | 'detail' | 'now' | 'restore'.
-exports.serverBackups = onCall({ region: REGION, enforceAppCheck: true, timeoutSeconds: 540, memory: '1GiB' }, async req => {
+exports.serverBackups = onCall({ region: REGION, enforceAppCheck: false, timeoutSeconds: 540, memory: '1GiB' }, async req => {
     if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first');
     if (!isOwnerDoc(req.auth.uid, await userDoc(req.auth.uid))) throw new HttpsError('permission-denied', 'Only the Super Admin');
     const d = req.data || {}, bucket = admin.storage().bucket();
@@ -510,7 +510,7 @@ exports.serverBackups = onCall({ region: REGION, enforceAppCheck: true, timeoutS
 // 2.15.0: the owner removed or rejected someone — their dashboard record is
 // already gone; this deletes the sign-in account too. Refused while the
 // person still has a record (remove them first), and never for an owner.
-exports.deleteSignInAccount = onCall({ region: REGION, enforceAppCheck: true }, async req => {
+exports.deleteSignInAccount = onCall({ region: REGION, enforceAppCheck: false }, async req => {
     if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first');
     const me = await userDoc(req.auth.uid);
     if (!isOwnerDoc(req.auth.uid, me)) throw new HttpsError('permission-denied', 'Only the Super Admin');

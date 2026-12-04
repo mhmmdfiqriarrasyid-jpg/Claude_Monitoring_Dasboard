@@ -649,7 +649,13 @@ async function _deletePhotoDoc(col, docId, field) {
 // that same site key (2.11.4: Firebase offers only the Enterprise provider).
 // Press "Enforce" in the console only once the metrics show nearly all
 // requests verified.
-const APP_CHECK_SITE_KEY = '6LdyDwsuAAAAABX7mliizaCC7z99eHVXRFzfxFpx';   // public reCAPTCHA Enterprise site key
+// 2.51.10: OFF. The company network blocks reCAPTCHA (www.google.com/recaptcha
+// is reset), so no token could be had there and sign-in failed. Data access
+// does not depend on it: every Firestore/Storage rule requires a signed-in,
+// active account. To turn it back on, put the key back
+// ('6LdyDwsuAAAAABX7mliizaCC7z99eHVXRFzfxFpx'), re-add its modulepreload in
+// index.html, and only then enforce in the console.
+const APP_CHECK_SITE_KEY = '';
 if (APP_CHECK_SITE_KEY) {
     try {
         const { initializeAppCheck, ReCaptchaEnterpriseProvider } =
@@ -677,12 +683,23 @@ if (APP_CHECK_SITE_KEY) {
 // anyone who asks window.cloud.cacheMode.
 let db = null;
 let cacheMode = 'memory';
+// 2.51.10: on office Wi-Fi Firestore logged "Could not reach Cloud Firestore
+// backend" while plain requests to Google (sign-in) still got through: the
+// streaming connection Firestore uses was being cut, which some firewalls and
+// proxies do. Long polling is Firebase's own remedy for that. A device that
+// once failed to reach Firestore at sign-in (see getUserDocQuick) uses it
+// from the next open on; window.cloud.useNormalTransport() undoes it.
+const LONG_POLL_KEY = 'ot_firestore_long_polling';
+let forceLongPolling = false;
+try { forceLongPolling = localStorage.getItem(LONG_POLL_KEY) === '1'; } catch (_) { /* private mode */ }
+const transport = forceLongPolling ? 'long-polling' : 'auto';
 if (FS.initializeFirestore && FS.persistentLocalCache && FS.persistentMultipleTabManager) {
     try {
         db = FS.initializeFirestore(app, {
             localCache: FS.persistentLocalCache({
                 tabManager: FS.persistentMultipleTabManager()
-            })
+            }),
+            ...(forceLongPolling ? { experimentalForceLongPolling: true, experimentalAutoDetectLongPolling: false } : {})
         });
         cacheMode = 'persistent-multitab';
     } catch (e) {
@@ -693,7 +710,16 @@ if (!db) {
     db = getFirestore(app);
     console.warn('[cloud] running without a persistent cache — every reload re-reads everything');
 }
-console.log(`[cloud] offline cache: ${cacheMode}`);
+console.log(`[cloud] offline cache: ${cacheMode}, transport: ${transport}`);
+// Firestore did not answer in time at sign-in: use long polling from the next open on.
+function _markFirestoreUnreachable() {
+    try {
+        if (localStorage.getItem(LONG_POLL_KEY) !== '1') {
+            localStorage.setItem(LONG_POLL_KEY, '1');
+            console.warn('[cloud] Firestore did not answer in time — long polling from the next open on');
+        }
+    } catch (_) { /* private mode */ }
+}
 
 const auth = getAuth(app);
 // 2.29.5: photos left on this device go up once someone is signed in.
@@ -785,6 +811,9 @@ window.cloud = {
     // every reload re-reads everything. Worth checking before blaming the
     // network for a slow start.
     cacheMode,
+    transport,
+    // Back to Firestore's default connection on this device (from the next open on).
+    useNormalTransport() { try { localStorage.removeItem(LONG_POLL_KEY); } catch (_) {} },
     OWNER_EMAILS,
 
     // ---- Units ----
@@ -973,6 +1002,7 @@ window.cloud = {
         let timer;
         const cached = new Promise(resolve => {
             timer = setTimeout(async () => {
+                _markFirestoreUnreachable();
                 try {
                     const s = await FS.getDocFromCache(ref);
                     if (s.exists()) { console.warn('[auth] profile from this device — the server is slow to answer'); resolve(s.data()); }

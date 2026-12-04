@@ -218,7 +218,8 @@ function signinTraceText() {
     const c = navigator.connection || {};
     const net = [c.effectiveType, c.rtt != null ? `rtt ${c.rtt}ms` : '', navigator.onLine ? 'online' : 'offline'].filter(Boolean).join(', ');
     const cache = (window.cloud && window.cloud.cacheMode) || '?';
-    return `Slow sign-in: ${_signinSteps.join(' → ')} | ${net} | cache ${cache}`;
+    const transport = (window.cloud && window.cloud.transport) || '?';
+    return `Slow sign-in: ${_signinSteps.join(' → ')} | ${net} | cache ${cache} | ${transport}`;
 }
 // Stopped by the 45 s limit: keep it until a sign-in gets through.
 function signinTraceStall() {
@@ -14707,7 +14708,9 @@ function friendlyAuthError(err) {
         'auth/invalid-credential': 'Email or password is incorrect.',
         'auth/email-already-in-use': 'An account with that email already exists.',
         'auth/weak-password': 'Password is too weak (min 6 characters).',
-        'auth/network-request-failed': 'Network error — check your connection.',
+        'auth/network-request-failed': 'Network error — could not reach the sign-in server. If this only happens on one Wi-Fi, its firewall may be blocking *.googleapis.com — try another network.',
+        // 2.51.10: App Check enforced, and this network blocks reCAPTCHA (www.google.com/recaptcha).
+        'auth/firebase-app-check-token-is-invalid': 'This network blocks the security check (reCAPTCHA at www.google.com) that sign-in needs. Try another network, or ask the owner.',
         'auth/too-many-requests': 'Too many failed attempts — this account is locked for a while. Wait 15–30 minutes, or use "Forgot password?" to reset it.',
         'auth/user-disabled': 'This account has been disabled. Ask the owner to enable it.',
         'auth/missing-password': 'Enter your password.',
