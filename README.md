@@ -84,6 +84,30 @@ Daftar owner di `firestore.rules` harus sama persis dengan `OWNER_EMAILS` di
 
 ---
 
+## Firebase Hosting (sejak 2.51.7, tahap uji)
+
+Diukur 2026-12-04 dari WiFi kantor: server Google (gstatic, googleapis)
+menjawab dalam ~0,3 detik, sedangkan GitHub Pages butuh 6 detik sampai lebih
+dari 20 detik, kadang macet total. Karena itu situs juga dipasang di Firebase
+Hosting (jaringan Google). GitHub Pages tetap jalan sampai domain dipindah.
+
+`firebase.json` → `hosting` menyajikan `_site/`, yang dibangun
+`scripts/build-site.sh` (file yang sama dengan yang di-publish ke GitHub
+Pages) secara otomatis sebelum deploy.
+
+Deploy dari Cloud Shell, satu perintah per langkah:
+
+1. `cd ~/ot`
+2. `git pull`
+3. `npx -y firebase-tools@latest deploy --only hosting --project ot-monitoring-tractor`
+
+Hasilnya ada di `https://ot-monitoring-tractor.web.app`. Domain
+`ot.techorchestrator.cloud` baru dipindah ke Firebase setelah situs `web.app`
+terbukti lancar di WiFi kantor (Firebase Console → Hosting → Add custom
+domain, lalu ubah DNS di registrar sesuai petunjuknya).
+
+---
+
 ## Model akses
 
 Setiap akun punya satu **role** dan sebuah peta **akses per area**.

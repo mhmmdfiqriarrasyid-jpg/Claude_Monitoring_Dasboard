@@ -202,6 +202,44 @@ function reportClientError(kind, message, stack, source) {
         else if (_errQueue.length < 20) _errQueue.push(rec);
     } catch (_) { /* never let logging break the page */ }
 }
+// 2.51.7: how long each step of a sign-in took, so a slow one can be told
+// apart (Firebase Auth, the profile read, the app opening) from the error log
+// instead of guessing. Only slow sign-ins (over 15 s, or stopped by the 45 s
+// limit) are reported. One that never got through is kept on this device and
+// sent with the next sign-in that does.
+const SIGNIN_TRACE_KEY = 'ot_signin_trace';
+let _signinT0 = 0, _signinSteps = [];
+function signinTraceStart() { _signinT0 = Date.now(); _signinSteps = []; signinMark('submit'); }
+function signinMark(step) {
+    if (!_signinT0) return;
+    _signinSteps.push(`${step} ${((Date.now() - _signinT0) / 1000).toFixed(1)}s`);
+}
+function signinTraceText() {
+    const c = navigator.connection || {};
+    const net = [c.effectiveType, c.rtt != null ? `rtt ${c.rtt}ms` : '', navigator.onLine ? 'online' : 'offline'].filter(Boolean).join(', ');
+    const cache = (window.cloud && window.cloud.cacheMode) || '?';
+    return `Slow sign-in: ${_signinSteps.join(' → ')} | ${net} | cache ${cache}`;
+}
+// Stopped by the 45 s limit: keep it until a sign-in gets through.
+function signinTraceStall() {
+    if (!_signinT0) return;
+    signinMark('45s-limit');
+    try { localStorage.setItem(SIGNIN_TRACE_KEY, signinTraceText()); } catch (_) {}
+}
+function signinTraceEnd(step) {
+    if (!_signinT0) return;
+    signinMark(step);
+    const slow = Date.now() - _signinT0 > 15000;
+    if (slow) reportClientError('signin', signinTraceText(), '', '');
+    _signinT0 = 0; _signinSteps = [];
+}
+// A stalled sign-in from an earlier visit: queue it; flushClientErrors sends
+// it once someone is signed in.
+try {
+    const prev = localStorage.getItem(SIGNIN_TRACE_KEY);
+    if (prev) { localStorage.removeItem(SIGNIN_TRACE_KEY); reportClientError('signin', prev, '', ''); }
+} catch (_) { /* private mode */ }
+
 function flushClientErrors() {
     if (!window.cloud || !window.cloud.logClientError || typeof currentUser === 'undefined' || !currentUser) return;
     _errQueue.splice(0).forEach(r => window.cloud.logClientError({ ...r, uid: currentUser.uid, email: currentUser.email || '' }).catch(() => {}));
@@ -1815,7 +1853,18 @@ function setAuthBusy(formId, label, text, hint) {
     setFormBusy(formId, true, label);
     clearTimeout(_authBusyTimer);
     // Safety net: never leave the overlay up if no screen ever follows.
-    _authBusyTimer = setTimeout(releaseAuthBusy, 45000);
+    // 2.51.6: and say why the form is back. Without a word it looked as if
+    // the sign-in had failed, and people typed their password again while the
+    // first sign-in was still on its way (it still finishes if it gets through).
+    _authBusyTimer = setTimeout(() => {
+        if (!_authBusy) return;
+        signinTraceStall();
+        releaseAuthBusy();
+        showAuthError(formId === 'signUpForm' ? 'signUpError' : 'signInError',
+            'This is taking much longer than usual: the connection to the Firebase / Google servers is not getting through. '
+            + 'Keep this page open — you are let in as soon as it does — or try another network (a phone hotspot, for example). '
+            + 'If it only happens on one Wi-Fi, its firewall may be blocking *.googleapis.com, www.gstatic.com or www.google.com.');
+    }, 45000);
 }
 function releaseAuthBusy() {
     clearTimeout(_authBusyTimer);
@@ -14164,6 +14213,7 @@ function setupAuth() {
         if (!checkDailySession()) return;
 
         currentUser = user;
+        signinMark('auth-state');
         // Before anything in this session logs or renders: a shared browser may
         // still hold unsynced audit rows belonging to whoever signed in last.
         pruneForeignLocalAudit(user.uid);
@@ -14172,7 +14222,9 @@ function setupAuth() {
         // Look up (or create) the Firestore profile document for this user.
         let profile;
         try {
-            profile = await window.cloud.getUserDoc(user.uid);
+            profile = window.cloud.getUserDocQuick
+                ? await window.cloud.getUserDocQuick(user.uid, 8000)
+                : await window.cloud.getUserDoc(user.uid);
             if (!profile) {
                 profile = await window.cloud.createUserDoc(user);
             } else if ((window.cloud.isOwnerAccount ? window.cloud.isOwnerAccount(user) : window.cloud.isOwnerEmail(user.email)) &&
@@ -14182,17 +14234,20 @@ function setupAuth() {
             }
         } catch (e) {
             console.error('[auth] could not load/create user doc:', e);
+            signinTraceEnd(`profile-error ${(e && e.code) || ''}`);
             showAuthError('signInError', 'Could not load your account profile. Please try again.');
             try { await window.cloud.signOutUser(); } catch (_) {}
             return;
         }
 
         currentUserDoc = profile;
+        signinMark('profile');
 
         // Pending users: park them on the waiting screen. Waiting for approval
         // is not a session, so stop the 24h clock — otherwise approval at hour
         // 23 would hand the user a single hour instead of a full day.
         if (profile.status !== 'active') {
+            signinTraceEnd('pending');
             clearSessionClock();
             showPendingGate(user.email);
             return;
@@ -14217,6 +14272,7 @@ function setupAuth() {
         hideAuthGates();
         applyRoleGating();
         renderUserPill();
+        signinTraceEnd('app');
         // Claim the slot WITHOUT waiting: Firestore settles the write only
         // once the server acknowledges it, so awaiting here meant a device
         // opened offline (or on a weak signal) never started cloud sync at
@@ -14590,6 +14646,9 @@ function showPendingGate(email) {
 
 function hideAuthGates() {
     releaseAuthBusy();
+    // A "taking longer than usual" note from a sign-in that did get through.
+    showAuthError('signInError', '');
+    showAuthError('signUpError', '');
     document.getElementById('authGate').style.display = 'none';
     document.getElementById('pendingGate').style.display = 'none';
     document.body.classList.remove('auth-blocked');
@@ -15031,6 +15090,7 @@ async function handleSignIn(event) {
     const password = document.getElementById('signInPassword').value;
     try {
         setAuthBusy('signInForm', 'Signing in…', 'Signing you in', 'Taking longer than usual — please keep this page open.');
+        signinTraceStart();
         _explicitSignIn = true;
         // A fresh 24h window BEFORE signing in: Firebase calls the auth
         // listener before signIn() resolves, and the listener checks the
@@ -15039,12 +15099,14 @@ async function handleSignIn(event) {
         // with "Daily session ended", whatever password they typed.
         startSessionClock();
         await window.cloud.signIn(email, password);
+        signinMark('auth');
         startSessionClock(); // fresh 24h window
         // onAuthChange will take over from here.
     } catch (err) {
         _explicitSignIn = false;
         clearSessionClock();
         const code = err && err.code;
+        signinTraceEnd(`auth-error ${code || 'unknown'}`);
         const wrong = code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/invalid-login-credentials';
         releaseAuthBusy();
         showAuthError('signInError', friendlyAuthError(err) + (wrong ? signInHint(email, password) : ''));

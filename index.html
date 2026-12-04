@@ -17,6 +17,17 @@
     <link rel="stylesheet" href="vendor/fonts.css">
     <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
 
+    <!-- 2.51.6: start the Firebase SDK download now, alongside the app's own
+         scripts. firebase-init.js is the last script on the page, so on a
+         first visit the sign-in form waited for the app scripts AND then for
+         these, one after the other. Versions must match firebase-init.js
+         (tests/sw_shell_test.js checks). -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.12.0/firebase-auth.js">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.12.0/firebase-app-check.js">
+
     <!-- Libraries (self-hosted, pinned versions) -->
     <script src="vendor/chart.umd.js"></script>
     <script src="vendor/papaparse.min.js"></script>

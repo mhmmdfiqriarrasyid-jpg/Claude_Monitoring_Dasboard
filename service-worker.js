@@ -1,8 +1,11 @@
 /* Tractor Monitoring Dashboard - Service Worker
-   Network-first for the app shell (so deploys show up on reload), cache-first
-   for static assets, network-only for Firebase live endpoints. */
+   App shell from this worker's own cache (2.51.6), cache-first for static
+   assets, network-only for Firebase live endpoints. A deploy reaches the
+   device as a NEW worker (CACHE_NAME changes), which installs its whole shell
+   in the background and takes over; the page then reloads itself
+   (handleControllerChange in script.js). */
 
-const CACHE_NAME = 'tractor-monitor-2.51.6';
+const CACHE_NAME = 'tractor-monitor-2.51.8';
 
 // Same-origin core files — always revalidated from network first so a new
 // deploy is picked up on the next reload (falls back to cache when offline).
@@ -138,7 +141,21 @@ self.addEventListener('fetch', event => {
     const isNavigation = event.request.mode === 'navigate';
     const isCorePath = sameOrigin && NETWORK_FIRST_PATHS.includes(url.pathname);
 
-    // Network-first for navigations and core app-shell files → fresh on reload.
+    // 2.51.6: the app shell comes from this worker's cache. It used to be
+    // network-first with no time limit: every open made ~25 trips to the
+    // server one after another before the sign-in form could work, and a
+    // connection that stalled (full bars, no data moving) never fell back to
+    // the cache at all — the app just hung. The shell in this cache was
+    // installed in one piece for this worker's version, so serving it never
+    // pairs a new index.html with an old script.js. New deploys arrive as a
+    // new worker (see the header above).
+    if (isShellRequest(url)) {
+        event.respondWith(shellFirst(event.request, isNavigation && isAppPage(url)));
+        return;
+    }
+
+    // Other network-first paths (data/agri-facts.json) and other pages:
+    // fresh when the network answers in time, the cached copy when it does not.
     if (isNavigation || isCorePath) {
         event.respondWith(networkFirst(event.request));
         return;
@@ -148,25 +165,63 @@ self.addEventListener('fetch', event => {
     event.respondWith(cacheFirst(event.request));
 });
 
+// Same-origin files of the shell: everything in CORE, installed together.
+// (data/agri-facts.json is not in CORE: it changes without a deploy.)
+const SHELL_PATHS = new Set(CORE.map(u => new URL(u, self.registration.scope).pathname));
+function isShellRequest(url) {
+    if (url.origin !== self.location.origin) return false;
+    return SHELL_PATHS.has(url.pathname);
+}
+// The app's own page (with or without ?action=…), as opposed to another page
+// such as models3d-frame.html, which is a shell file of its own.
+const isAppPage = url => url.pathname === SCOPE_PATH || url.pathname === SCOPE_PATH + 'index.html';
+
+// How long a network-first request waits before the cached copy is used.
+const NETWORK_TIMEOUT_MS = 4000;
+
+async function shellFirst(request, isAppNavigation) {
+    const cache = await caches.open(CACHE_NAME);
+    // A navigation carries ?action=… and the like; the shell is one page.
+    const cached = isAppNavigation
+        ? (await cache.match('./index.html')) || (await cache.match('./'))
+        : await cache.match(request);
+    if (cached) return cached;
+    // Not in the cache (first visit, or the browser evicted it): the network.
+    return networkFirst(request);
+}
+
 async function networkFirst(request) {
     const cache = await caches.open(CACHE_NAME);
-    try {
-        // 'no-cache': revalidate with the server instead of taking a copy the
-        // browser's HTTP cache may hold from the previous deploy.
-        // (A navigation request cannot be re-issued with options — it throws —
-        // and navigations revalidate on their own.)
-        const response = await fetch(request.mode === 'navigate' ? request : new Request(request, { cache: 'no-cache' }));
-        if (response && response.ok) cache.put(request, response.clone());
-        return response;
-    } catch (e) {
+    // 'no-cache': revalidate with the server instead of taking a copy the
+    // browser's HTTP cache may hold from the previous deploy.
+    // (A navigation request cannot be re-issued with options — it throws —
+    // and navigations revalidate on their own.)
+    const net = fetch(request.mode === 'navigate' ? request : new Request(request, { cache: 'no-cache' }))
+        .then(response => {
+            if (response && response.ok) cache.put(request, response.clone()).catch(() => {});
+            return response;
+        });
+    const fallback = async () => {
         const cached = await cache.match(request);
         if (cached) return cached;
-        // Navigation offline fallback → the cached shell.
-        if (request.mode === 'navigate') {
-            const shell = await cache.match('./index.html');
-            if (shell) return shell;
-        }
+        if (request.mode === 'navigate') return cache.match('./index.html');
+        return undefined;
+    };
+    // Whichever comes first: the network's answer, or — after
+    // NETWORK_TIMEOUT_MS — a cached copy. With nothing cached, keep waiting
+    // for the network: a slow answer beats none.
+    let timer;
+    const late = new Promise(resolve => {
+        timer = setTimeout(async () => { const c = await fallback(); if (c) resolve(c); }, NETWORK_TIMEOUT_MS);
+    });
+    try {
+        return await Promise.race([net, late]);
+    } catch (e) {
+        const cached = await fallback();
+        if (cached) return cached;
         throw e;
+    } finally {
+        clearTimeout(timer);
     }
 }
 
