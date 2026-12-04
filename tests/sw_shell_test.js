@@ -96,7 +96,9 @@ const T = []; const t = (n, g, w) => T.push({ n, g, w, pass: JSON.stringify(g) =
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     const init = fs.readFileSync(path.join(root, 'firebase-init.js'), 'utf8');
     const pre = [...html.matchAll(/rel="modulepreload" href="(https:\/\/www\.gstatic\.com\/firebasejs\/[^"]+)"/g)].map(m => m[1]).sort();
-    const want = ['firebase-app', 'firebase-firestore', 'firebase-auth', 'firebase-app-check']
+    // App Check is only preloaded while it is on (a site key is set).
+    const appCheckOn = !/const APP_CHECK_SITE_KEY = '';/.test(init);
+    const want = ['firebase-app', 'firebase-firestore', 'firebase-auth', ...(appCheckOn ? ['firebase-app-check'] : [])]
         .map(n => (init.match(new RegExp(`https://www\\.gstatic\\.com/firebasejs/[0-9.]+/${n}\\.js`)) || [''])[0]).sort();
     t('modulepreload = modul yang diimpor firebase-init.js (versi sama)', pre, want);
     t('CACHE_NAME dan APP_VERSION sama', (src.match(/tractor-monitor-([0-9.]+)/) || [])[1],

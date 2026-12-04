@@ -649,7 +649,13 @@ async function _deletePhotoDoc(col, docId, field) {
 // that same site key (2.11.4: Firebase offers only the Enterprise provider).
 // Press "Enforce" in the console only once the metrics show nearly all
 // requests verified.
-const APP_CHECK_SITE_KEY = '6LdyDwsuAAAAABX7mliizaCC7z99eHVXRFzfxFpx';   // public reCAPTCHA Enterprise site key
+// 2.51.10: OFF. The company network blocks reCAPTCHA (www.google.com/recaptcha
+// is reset), so no token could be had there and sign-in failed. Data access
+// does not depend on it: every Firestore/Storage rule requires a signed-in,
+// active account. To turn it back on, put the key back
+// ('6LdyDwsuAAAAABX7mliizaCC7z99eHVXRFzfxFpx'), re-add its modulepreload in
+// index.html, and only then enforce in the console.
+const APP_CHECK_SITE_KEY = '';
 if (APP_CHECK_SITE_KEY) {
     try {
         const { initializeAppCheck, ReCaptchaEnterpriseProvider } =
