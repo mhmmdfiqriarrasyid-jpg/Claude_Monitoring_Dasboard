@@ -1,0 +1,5 @@
+node_modules
+.claude/worktrees/
+__pycache__/
+*-debug.log
+_site/
