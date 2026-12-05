@@ -25,6 +25,20 @@ Push ke branch tersebut menjalankan workflow **Tests**
 job `browser` dan `rules` lulus**; kalau ada tes yang gagal, situs live tetap di
 versi sebelumnya. Hitung sekitar 6–8 menit dari push sampai situs berubah.
 
+**Rilis paling banyak sekali sehari (sejak 2.51.11).** Setiap rilis membuat
+setiap perangkat mengunduh ulang seluruh aplikasi, dan itu berat di jaringan
+kantor. Job `release-gate` hanya meloloskan push pertama yang lulus tes pada
+hari itu (zona Asia/Jayapura). Push berikutnya di hari yang sama tetap dites,
+tapi baru tayang bersama rilis pertama hari berikutnya (biasanya push fakta tebu
+harian sekitar 05:00 WIT). Ringkasan run di tab Actions menulis "Not published"
+kalau sebuah push ditahan.
+
+Perbaikan mendesak: **Actions → Tests → Run workflow**, pilih branch kerja,
+centang **publish_now**, lalu Run. Situs tayang setelah tes lulus (~6–8 menit).
+
+Jadwal harian 06:30 WIT di workflow baru aktif kalau branch kerja dijadikan
+default branch repo (GitHub hanya menjalankan jadwal dari default branch).
+
 Syarat di GitHub: **Settings → Pages → Build and deployment → Source =
 "GitHub Actions"**, dan environment `github-pages` (Settings → Environments)
 harus mengizinkan branch kerja ini. Kalau Source dikembalikan ke
