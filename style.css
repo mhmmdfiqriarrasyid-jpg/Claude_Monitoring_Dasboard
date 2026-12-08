@@ -11798,6 +11798,7 @@ tr.tw-hide { display: none !important; }
 .bast-signer { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .bast-signer__name { text-decoration: underline; white-space: nowrap; }
 .bast-signer__name--long { font-size: 10.5pt; }
+.bast-signer__name--blank { display: block; width: 70%; max-width: 160pt; height: 1.2em; border-bottom: 0.8pt solid #000; margin-bottom: 4pt; text-decoration: none; }
 .bast-signer__title { font-size: 11pt; margin-top: 1pt; }
 .bast-stamp { margin-top: 16pt; text-align: center !important; font-weight: 700; color: #b91c1c; border: 2px solid #b91c1c; padding: 4pt; }
 

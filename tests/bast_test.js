@@ -159,6 +159,11 @@ const { launch, BASE_URL } = require('./_env');
         const wb1 = bastWitnessRow({ witness1: 'A', witness1Title: 'Regional Head' });
         const cellsOf = h => { const d = document.createElement('div'); d.innerHTML = h; return [...d.querySelectorAll('.bast-sign__row > div')].map(x => x.textContent.trim()); };
         t('pdf: three witnesses with their positions, one in the middle when alone', [cellsOf(wb3), cellsOf(wb1), bastWitnessRow({})], [['ARegional Head', 'BHR', 'COT'], ['', 'ARegional Head', ''], '']);
+        const wbT = bastWitnessRow({ witness1: 'Hamim Ahmadi', witness1Title: 'Manager Upkeep', witness2: '', witness2Title: 'General Manager Workshop', witness3: 'R A Herbaruna', witness3Title: 'Regional Head' });
+        const dT = document.createElement('div'); dT.innerHTML = wbT;
+        t('pdf: a witness with only a position keeps its place, with a blank line for the name',
+            [cellsOf(wbT), dT.querySelectorAll('.bast-signer__name--blank').length, cellsOf(bastWitnessRow({ witness2Title: 'General Manager Workshop' }))],
+            [['Hamim AhmadiManager Upkeep', 'General Manager Workshop', 'R A HerbarunaRegional Head'], 1, ['', 'General Manager Workshop', '']]);
         printBast(Object.keys(S.bast));
         t('pdf: several letters, one page each', document.querySelectorAll('#bastPrint .bast-page').length, 4);
 

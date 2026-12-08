@@ -633,15 +633,21 @@ function bastPageHtml(b) {
     </section>`;
 }
 // One signer: the name (bold, underlined, one line) and the position under it.
+// No name yet (only the position known): an empty underlined line to write the name by hand.
 function bastSigner(name, title) {
     const esc = v => escapeHtml(v == null ? '' : String(v));
-    const n = String(name || '');
-    return `<div class="bast-signer"><b class="bast-signer__name${n.length > 26 ? ' bast-signer__name--long' : ''}">${esc(n)}</b>${title ? `<span class="bast-signer__title">${esc(title)}</span>` : ''}</div>`;
+    const n = String(name || '').trim();
+    const nameEl = n ? `<b class="bast-signer__name${n.length > 26 ? ' bast-signer__name--long' : ''}">${esc(n)}</b>`
+        : '<b class="bast-signer__name bast-signer__name--blank"></b>';
+    return `<div class="bast-signer">${nameEl}${title ? `<span class="bast-signer__title">${esc(title)}</span>` : ''}</div>`;
 }
 // MENGETAHUI, centred, and up to three witnesses on the same three columns as the parties:
-// one in the middle, two on the outer columns, three across.
+// one in the middle, two on the outer columns, three across. A witness with only a position
+// (name not known yet) still gets its place, with a blank line for the name.
 function bastWitnessRow(b) {
-    const w = [[b.witness1, b.witness1Title], [b.witness2, b.witness2Title], [b.witness3, b.witness3Title]].filter(([n]) => n);
+    const s = v => String(v == null ? '' : v).trim();
+    const w = [[b.witness1, b.witness1Title], [b.witness2, b.witness2Title], [b.witness3, b.witness3Title]]
+        .map(([n, t]) => [s(n), s(t)]).filter(([n, t]) => n || t);
     if (!w.length) return '';
     const cells = w.length === 1 ? ['', w[0], ''] : w.length === 2 ? [w[0], '', w[1]] : w;
     return `<div class="bast-sign__mid">MENGETAHUI</div>
