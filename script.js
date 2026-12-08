@@ -1864,7 +1864,7 @@ function setAuthBusy(formId, label, text, hint) {
         showAuthError(formId === 'signUpForm' ? 'signUpError' : 'signInError',
             'This is taking much longer than usual: the connection to the Firebase / Google servers is not getting through. '
             + 'Keep this page open — you are let in as soon as it does — or try another network (a phone hotspot, for example). '
-            + 'If it only happens on one Wi-Fi, its firewall may be blocking *.googleapis.com, www.gstatic.com or www.google.com.');
+            + 'If it only happens on one Wi-Fi, its firewall may be blocking *.googleapis.com or www.gstatic.com.');
     }, 45000);
 }
 function releaseAuthBusy() {
