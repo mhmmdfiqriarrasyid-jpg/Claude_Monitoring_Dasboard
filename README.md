@@ -79,8 +79,8 @@ Kalau terlewat, aplikasinya tetap terbuka dan tombolnya tetap ada, tetapi
 penyimpanan ditolak diam-diam oleh server. Beberapa halaman menampilkan spanduk
 merah "Firestore rules memblokir …" saat ini terjadi — itu petunjuknya.
 
-Daftar owner di `firestore.rules` harus sama persis dengan `OWNER_EMAILS` di
-`firebase-init.js`.
+Daftar owner (UID) di `firestore.rules` harus sama persis dengan `OWNER_UIDS` di
+`firebase-init.js` dan `functions/`.
 
 ---
 

@@ -14228,7 +14228,7 @@ function setupAuth() {
                 : await window.cloud.getUserDoc(user.uid);
             if (!profile) {
                 profile = await window.cloud.createUserDoc(user);
-            } else if ((window.cloud.isOwnerAccount ? window.cloud.isOwnerAccount(user) : window.cloud.isOwnerEmail(user.email)) &&
+            } else if ((window.cloud.isOwnerAccount && window.cloud.isOwnerAccount(user)) &&
                        (profile.role !== 'owner' || profile.status !== 'active')) {
                 // Owner allowlist takes precedence — repair the doc.
                 profile = await window.cloud.ensureOwnerDoc(user);

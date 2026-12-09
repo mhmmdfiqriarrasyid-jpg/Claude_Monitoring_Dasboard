@@ -151,7 +151,7 @@ const { launch, BASE_URL } = require('./_env');
             window.cloud = Object.assign(baseCloud(), {
                 onAuthChange: cb => { authCb = cb; },
                 getUserDoc: () => Promise.resolve(profile),
-                isOwnerEmail: () => false,
+                isOwnerAccount: () => false,
                 claimSession: () => { calls.claim++; return new Promise(() => {}); },   // tidak pernah dijawab (offline)
                 subscribeUserDoc: (uid, cb) => { calls.userDocCb = cb; return () => {}; },
                 subscribeUnits: () => { calls.sync++; return () => {}; },
