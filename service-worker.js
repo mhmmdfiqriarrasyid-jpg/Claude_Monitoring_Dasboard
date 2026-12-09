@@ -14,6 +14,12 @@ const CORE = [
     './index.html',
     './js/version.js',
     './script.js',
+    './js/units-edit.js',
+    './js/implements.js',
+    './js/damage-log.js',
+    './js/damage-photos.js',
+    './js/unit-profile.js',
+    './js/license-stock.js',
     './js/team.js',
     './js/shifts.js',
     './js/team-members.js',
@@ -81,7 +87,7 @@ const CORE = [
 // path, so the app shell silently fell back to cache-first and a fresh deploy
 // kept serving the previous style.css and script.js.
 const SCOPE_PATH = new URL('./', self.registration.scope).pathname;
-const NETWORK_FIRST_PATHS = ['', 'index.html', 'js/version.js', 'script.js', 'js/team.js', 'js/shifts.js', 'js/team-members.js', 'js/work-logs.js', 'js/report-calendar.js', 'js/leave.js', 'js/warehouse.js', 'js/learning.js', 'js/purchase.js', 'js/devices.js', 'js/vehicles.js', 'js/stock.js', 'js/decisions.js', 'js/recap.js', 'js/inspections.js', 'js/data-quality.js', 'js/master-lists.js', 'js/datacheck.js', 'js/paddocks.js', 'js/license-plan.js', 'js/offline-queue.js', 'js/boot.js', 'projects.js', 'tickets.js', 'bast.js', 'weeklyreport.js', 'calendar.js', 'tables.js', 'models3d.js', 'models3d-viewer.js', 'models3d-frame.html', 'functions/dailyCore.js', 'firebase-init.js', 'style.css', 'data/agri-facts.json']
+const NETWORK_FIRST_PATHS = ['', 'index.html', 'js/version.js', 'script.js', 'js/units-edit.js', 'js/implements.js', 'js/damage-log.js', 'js/damage-photos.js', 'js/unit-profile.js', 'js/license-stock.js', 'js/team.js', 'js/shifts.js', 'js/team-members.js', 'js/work-logs.js', 'js/report-calendar.js', 'js/leave.js', 'js/warehouse.js', 'js/learning.js', 'js/purchase.js', 'js/devices.js', 'js/vehicles.js', 'js/stock.js', 'js/decisions.js', 'js/recap.js', 'js/inspections.js', 'js/data-quality.js', 'js/master-lists.js', 'js/datacheck.js', 'js/paddocks.js', 'js/license-plan.js', 'js/offline-queue.js', 'js/boot.js', 'projects.js', 'tickets.js', 'bast.js', 'weeklyreport.js', 'calendar.js', 'tables.js', 'models3d.js', 'models3d-viewer.js', 'models3d-frame.html', 'functions/dailyCore.js', 'firebase-init.js', 'style.css', 'data/agri-facts.json']
     .map(file => SCOPE_PATH + file);
 
 // Hosts whose responses must always go to the network (real-time data, auth).
