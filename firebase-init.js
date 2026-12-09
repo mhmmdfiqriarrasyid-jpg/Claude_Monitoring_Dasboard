@@ -1359,6 +1359,21 @@ window.cloud = {
         return st.mod.getDownloadURL(st.mod.ref(st.s, path));
     },
 
+    // ---- Export log (2.52.0): append-only, see firestore.rules exportLog ----
+    newExportLogId() { return doc(collection(db, 'exportLog')).id; },
+    // The id is chosen first, so the same id goes into the file's Export Info
+    // sheet. Offline, the write waits in the local cache and is sent later.
+    logExport(id, rec) {
+        return setDoc(doc(db, 'exportLog', id), { ...rec, at: FS.serverTimestamp() });
+    },
+    async listExportLog(n) {
+        const snap = await getDocs(query(collection(db, 'exportLog'), orderBy('at', 'desc'), limit(n || 300)));
+        return snap.docs.map(d => {
+            const r = d.data();
+            return { ...r, id: d.id, at: r.at && typeof r.at.toMillis === 'function' ? r.at.toMillis() : (r.clientAt || 0) };
+        });
+    },
+
     // ---- Error log (2.19.0) ----
     async logClientError(rec) {
         await setDoc(doc(collection(db, 'clientErrors')), rec);

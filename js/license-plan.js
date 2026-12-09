@@ -226,10 +226,10 @@ async function exportLicensePlanCSV() {
     // The shopping list gets its own sheet, with real numbers.
     const buyRows = [['License Type', 'Needed', 'In Stock', 'To Buy'],
         ...buy.map(b => [b.type, Number(b.need) || 0, Number(b.stock) || 0, Number(b.toBuy) || 0])];
-    if (!await downloadXlsx(`license_purchase_plan_${until}.xlsx`, [
+    if (!await downloadXlsx(otFileName('Licenses-Purchase-Plan', { period: `until-${until}` }), [
         { name: 'Units', rows: [headers, ...lines] },
         { name: `To Buy until ${until}`, rows: buyRows }
-    ])) return;
+    ], { area: 'Licenses - Purchase Plan', rows: lines.length })) return;
     showToast(`Purchase plan exported (${rows.length} unit(s))`, 'success');
 }
 

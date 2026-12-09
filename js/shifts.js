@@ -436,7 +436,7 @@ async function exportShiftCSV() {
             return s ? (SHIFT_LABEL[s] || s) : '';
         })
     ]));
-    if (!await exportXlsx(`shift_schedule_${dates[0]}_to_${dates[6]}.xlsx`, headers, rows, 'Shifts')) return;
+    if (!await exportXlsx(otFileName('Team-Shift', { period: `${dates[0]}_to_${dates[6]}` }), headers, rows, 'Shifts', { area: 'Team - Shift' })) return;
     showToast(`Exported shift schedule for ${members.length} member(s) to Excel`, 'success');
 }
 

@@ -793,7 +793,8 @@ async function exportFuelCSV() {
         x.km, x.distance != null ? x.distance : '', x.liters, x.kmPerL != null ? Math.round(x.kmPerL * 10) / 10 : '',
         x.flags.map(f => FUEL_FLAG_TEXT[f] || f).join('; '), x.rec.hasPhoto ? 'Yes' : '', x.rec.note || ''
     ]);
-    if (!await exportXlsx(`fuel_log_${toISODate()}.xlsx`, headers, body, 'Fuel')) return;
+    const filtered = filtersActive(['fuelVehicleFilter', 'fuelMonthFilter']);
+    if (!await exportXlsx(otFileName('Warehouse-Fuel', { filtered }), headers, body, 'Fuel', { area: 'Warehouse - Fuel', filtered })) return;
     showToast(`Exported ${rows.length} fuel record(s) to Excel`, 'success');
 }
 

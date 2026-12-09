@@ -705,7 +705,8 @@ async function exportLeaveCSV() {
         r.revisionNote || '',
         r.createdBy || ''
     ]);
-    if (!await exportXlsx(`leave_sick_${toISODate()}.xlsx`, headers, body, 'Leave & Sick')) return;
+    const filtered = filtersActive(['lvFrom', 'lvTo', 'lvMemberFilter', 'lvCompanyFilter', 'lvApprovalFilter', 'lvTypeFilter', 'lvMineFilter', 'lvSearch']);
+    if (!await exportXlsx(otFileName('Team-Leave-Sick', { filtered }), headers, body, 'Leave & Sick', { area: 'Team - Leave & Sick', filtered })) return;
     showToast(`Exported ${rows.length} request(s) to Excel`, 'success');
 }
 

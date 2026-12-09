@@ -228,7 +228,7 @@ const { launch, BASE_URL } = require('./_env');
         }
         t('B10: the ZIP holds every Storage photo (Before and After)', zfiles.map(f => f.name).sort(),
             ['BD100T/2026-11-10_Mechanical_Camera AI_before.jpg', 'BD100T/2026-11-10_Mechanical_GPS_after.jpg',
-             'BD100T/2026-11-10_Mechanical_GPS_before.jpg', 'photo_list.xlsx']);
+             'BD100T/2026-11-10_Mechanical_GPS_before.jpg', 'Photo-List.xlsx']);
         t('B10: nothing reported missing', toasts.pop(), '3 photo(s) in 1 unit folder(s)');
         t('B10: asked for the bytes, without moving anything', asked.every(a => a[2] && a[2].inline === true && a[2].noMigrate === true) && asked.length === 3, true);
         // A photo held inline (old record, or still in this tab as data) is used as it is.

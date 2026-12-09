@@ -1198,7 +1198,8 @@ async function exportWorkLogCSV() {
             w.place === 'office' ? 'Office' : 'Field'
         ];
     });
-    if (!await exportXlsx(`daily_report_${toISODate()}.xlsx`, headers, dataRows, 'Daily Reports')) return;
+    const filtered = filtersActive(['wlFrom', 'wlTo', 'wlMemberFilter', 'wlCompanyFilter', 'wlApprovalFilter', 'wlMineFilter', 'wlSearch']);
+    if (!await exportXlsx(otFileName('Team-Daily-Report', { filtered }), headers, dataRows, 'Daily Reports', { area: 'Team - Daily Report', filtered })) return;
     showToast(`Exported ${rows.length} report(s) to Excel`, 'success');
 }
 

@@ -522,7 +522,8 @@ async function exportDeviceCSV() {
         (() => { const h = d.allocationHistory || []; const l = h[h.length - 1]; return l ? `${l.returnedAt} (${[l.division, l.recipientName].filter(Boolean).join(', ')})` : ''; })(),
         d.batterySn || ''
     ]);
-    if (!await exportXlsx(`perangkat_gudang_${toISODate()}.xlsx`, headers, dataRows, 'Devices')) return;
+    const filtered = filtersActive(['devStatusFilter', 'devTypeFilter', 'devLocationFilter', 'devBrandFilter', 'devSearch']);
+    if (!await exportXlsx(otFileName('Warehouse-Devices', { filtered }), headers, dataRows, 'Devices', { area: 'Warehouse - Devices', filtered })) return;
     showToast(`Exported ${rows.length} devices to Excel`, 'success');
 }
 

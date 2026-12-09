@@ -275,7 +275,8 @@ async function exportStockCSV() {
         i + 1, r.date || '', r.txnType === 'OUT' ? 'Out' : 'In',
         r.itemName || '', Number(r.qty) || 0, r.location || '', r.unitName || '', r.note || ''
     ]);
-    if (!await exportXlsx(`stok_gudang_${toISODate()}.xlsx`, headers, dataRows, 'Stock')) return;
+    const filtered = filtersActive(['stkFrom', 'stkTo', 'stkItemFilter', 'stkLocationFilter', 'stkTypeFilter', 'stkSearch']);
+    if (!await exportXlsx(otFileName('Warehouse-Stock', { filtered }), headers, dataRows, 'Stock', { area: 'Warehouse - Stock', filtered })) return;
     showToast(`Exported ${rows.length} transactions to Excel`, 'success');
 }
 

@@ -1093,7 +1093,8 @@ async function exportInspectionCSV() {
             isSubmitted(r) ? addDaysISO(r.date, INSPECTION_INTERVAL_DAYS) : '',
             r.createdBy || '', APPROVAL_STATES[workLogApproval(r)].label, r.approvedBy || '', r.revisionNote || ''];
     });
-    if (!await exportXlsx(`pengecekan_alat_berat_${toISODate()}.xlsx`, headers, body, 'Inspections')) return;
+    const filtered = filtersActive(['insApprovalFilter', 'insMineFilter', 'insReportSearch']);
+    if (!await exportXlsx(otFileName('Inspection', { filtered }), headers, body, 'Inspections', { area: 'Inspection', filtered })) return;
     showToast(`Exported ${rows.length} inspection reports to Excel`, 'success');
 }
 

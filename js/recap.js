@@ -132,7 +132,7 @@ async function exportRecapCSV() {
         formatMinutes(r.minutes), Math.round(r.minutes / 60 * 100) / 100,
         r.units, r.approved, r.pending, r.revision
     ]);
-    if (!await exportXlsx(`rekap_perusahaan_${recapMonth}.xlsx`, headers, dataRows, 'Recap')) return;
+    if (!await exportXlsx(otFileName('Team-Recap', { period: recapMonth }), headers, dataRows, 'Recap', { area: 'Team - Recap' })) return;
     showToast(`Exported recap for ${monthLabel(recapMonth)}`, 'success');
 }
 
