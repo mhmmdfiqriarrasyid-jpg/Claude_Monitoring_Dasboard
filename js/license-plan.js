@@ -211,7 +211,7 @@ function refreshLicensePlanBadgeOnly(buy) {
     badge.style.display = n ? '' : 'none';
 }
 
-function exportLicensePlanCSV() {
+async function exportLicensePlanCSV() {
     if (!canCsv('export')) return;
     const until = _lpUntil();
     const { rows, buy } = licensePlanCompute(until);
@@ -223,16 +223,13 @@ function exportLicensePlanCSV() {
         canonicalLicenseType(r.u.gpsLicense) || '', getLicenseEndDate(r.u, 'gps') || '',
         canonicalLicenseType(r.u.licenseDisplay) || '', getLicenseEndDate(r.u, 'display') || '',
         [say(r.gps), say(r.display)].filter(Boolean).join('; ') || 'Covered']);
-    lines.push([]);
-    lines.push([`Plan until ${until}`]);
-    buy.forEach(b => lines.push([b.type, `${b.need} needed`, `${b.stock} in stock`, `${b.toBuy} to buy`]));
-    const csv = [headers, ...lines].map(row => row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `license_purchase_plan_${until}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    // The shopping list gets its own sheet, with real numbers.
+    const buyRows = [['License Type', 'Needed', 'In Stock', 'To Buy'],
+        ...buy.map(b => [b.type, Number(b.need) || 0, Number(b.stock) || 0, Number(b.toBuy) || 0])];
+    if (!await downloadXlsx(`license_purchase_plan_${until}.xlsx`, [
+        { name: 'Units', rows: [headers, ...lines] },
+        { name: `To Buy until ${until}`, rows: buyRows }
+    ])) return;
     showToast(`Purchase plan exported (${rows.length} unit(s))`, 'success');
 }
 

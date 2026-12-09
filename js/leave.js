@@ -683,7 +683,7 @@ function reviseLeave(id) {
     );
 }
 
-function exportLeaveCSV() {
+async function exportLeaveCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredLeave();
     if (rows.length === 0) { showToast('No requests to export', 'warning'); return; }
@@ -705,15 +705,8 @@ function exportLeaveCSV() {
         r.revisionNote || '',
         r.createdBy || ''
     ]);
-    const csv = toCSV(headers, body);
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `leave_sick_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} request(s) to CSV`, 'success');
+    if (!await exportXlsx(`leave_sick_${toISODate()}.xlsx`, headers, body, 'Leave & Sick')) return;
+    showToast(`Exported ${rows.length} request(s) to Excel`, 'success');
 }
 
 __otPartLoaded('leave');

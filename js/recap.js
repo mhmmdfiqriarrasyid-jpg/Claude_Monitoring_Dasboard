@@ -121,7 +121,7 @@ function onRecapMonthChange() {
     renderCompanyRecap();
 }
 
-function exportRecapCSV() {
+async function exportRecapCSV() {
     if (!canCsv('export')) return;
     const rows = companyRecap(recapMonth);
     if (rows.length === 0) { showToast('No data to export', 'warning'); return; }
@@ -129,17 +129,10 @@ function exportRecapCSV() {
                      'Total Hours (decimal)', 'Units Handled', 'Approved', 'Pending', 'Needs Revision'];
     const dataRows = rows.map(r => [
         r.company, monthLabel(recapMonth), r.members, r.reports,
-        formatMinutes(r.minutes), (r.minutes / 60).toFixed(2),
+        formatMinutes(r.minutes), Math.round(r.minutes / 60 * 100) / 100,
         r.units, r.approved, r.pending, r.revision
     ]);
-    const csv = toCSV(headers, dataRows);
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `rekap_perusahaan_${recapMonth}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    if (!await exportXlsx(`rekap_perusahaan_${recapMonth}.xlsx`, headers, dataRows, 'Recap')) return;
     showToast(`Exported recap for ${monthLabel(recapMonth)}`, 'success');
 }
 

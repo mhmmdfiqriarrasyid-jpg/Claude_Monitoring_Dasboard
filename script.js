@@ -933,10 +933,10 @@ function setupEventListeners() {
         e.preventDefault();
         dropZone.style.borderColor = '';
         const file = e.dataTransfer.files[0];
-        if (file && file.name.endsWith('.csv')) {
+        if (file && /\.(csv|xlsx?)$/i.test(file.name)) {
             handleEditCSVImport(file);
         } else {
-            showToast('Please upload a .csv file', 'error');
+            showToast('Please upload an Excel (.xlsx) or .csv file', 'error');
         }
     });
 
@@ -1731,6 +1731,124 @@ function csvCell(value) {
 
 function toCSV(headers, rows) {
     return [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
+}
+
+// ---- Excel (.xlsx) export and import (2.52.0) ----
+// Every table export is a real Excel workbook, written with the self-hosted
+// SheetJS (loadSheetJs, js/paddocks.js — loaded on first use only). Cells are
+// typed: numbers stay numbers, a 'YYYY-MM-DD' (optionally ' HH:MM[:SS]')
+// string becomes a real date, everything else is text. A text cell is never a
+// formula, whatever it starts with, so the CSV apostrophe trick is not needed.
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const XLSX_ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2})(?::(\d{2}))?)?$/;
+function xlsxCell(v) {
+    if (v == null || v === '') return null;
+    if (typeof v === 'number') return Number.isFinite(v) ? { t: 'n', v } : { t: 's', v: String(v) };
+    if (typeof v === 'boolean') return { t: 'b', v };
+    const s = String(v);
+    const m = XLSX_ISO_DATE.exec(s);
+    if (m) {
+        const y = +m[1], mo = +m[2], d = +m[3];
+        const ms = Date.UTC(y, mo - 1, d), dt = new Date(ms);
+        const timeOk = m[4] == null || (+m[4] < 24 && +m[5] < 60 && +(m[6] || 0) < 60);
+        if (y >= 1900 && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d && timeOk) {
+            // Excel's day 0 is 1899-12-30 (it keeps 1900 as a leap year).
+            let serial = (ms - Date.UTC(1899, 11, 30)) / 86400000;
+            if (m[4] == null) return { t: 'n', v: serial, z: 'yyyy-mm-dd' };
+            serial += (+m[4] * 3600 + +m[5] * 60 + +(m[6] || 0)) / 86400;
+            return { t: 'n', v: serial, z: m[6] != null ? 'yyyy-mm-dd hh:mm:ss' : 'yyyy-mm-dd hh:mm' };
+        }
+    }
+    return { t: 's', v: s.length > 32767 ? s.slice(0, 32767) : s };   // Excel's cell limit
+}
+function xlsxSheet(XLSX, rows, filter) {
+    const ws = {}, widths = [];
+    let maxC = 0;
+    rows.forEach((row, r) => (row || []).forEach((v, c) => {
+        const cell = xlsxCell(v);
+        if (!cell) return;
+        ws[XLSX.utils.encode_cell({ r, c })] = cell;
+        if (c > maxC) maxC = c;
+        const len = cell.z ? cell.z.length : Math.max(...String(cell.v).split('\n').map(l => l.length));
+        widths[c] = Math.max(widths[c] || 0, Math.min(len, 60));
+    }));
+    ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(rows.length - 1, 0), c: maxC } });
+    ws['!cols'] = Array.from({ length: maxC + 1 }, (_, c) => ({ wch: Math.max(6, (widths[c] || 0) + 2) }));
+    const head = rows[0] || [];
+    if (filter !== false && rows.length > 1 && head.length) {
+        ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: head.length - 1 } }) };
+    }
+    return ws;
+}
+function xlsxSheetName(name, used) {
+    let n = String(name || 'Sheet').replace(/[\[\]:*?\/\\]/g, '-').trim().slice(0, 31) || 'Sheet';
+    for (let i = 2; used.has(n.toLowerCase()); i++) n = `${n.slice(0, 28)} ${i}`;
+    used.add(n.toLowerCase());
+    return n;
+}
+// sheets: [{ name, rows (the first row is the header), filter (default true) }]
+async function xlsxBytes(sheets) {
+    const XLSX = await loadSheetJs();
+    const wb = XLSX.utils.book_new(), used = new Set();
+    sheets.forEach(s => XLSX.utils.book_append_sheet(wb, xlsxSheet(XLSX, s.rows, s.filter), xlsxSheetName(s.name, used)));
+    return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true }));
+}
+// Builds and downloads the workbook. Resolves true when the file was handed to
+// the browser, false (after saying why) when the Excel library did not load.
+async function downloadXlsx(fileName, sheets) {
+    let bytes;
+    try {
+        bytes = await xlsxBytes(sheets);
+    } catch (err) {
+        showToast(err && err.code === 'xlsx/load' ? err.message : 'The Excel file could not be made. Try again.', 'error');
+        return false;
+    }
+    const url = URL.createObjectURL(new Blob([bytes], { type: XLSX_MIME }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return true;
+}
+function exportXlsx(fileName, headers, rows, sheetName) {
+    return downloadXlsx(fileName, [{ name: sheetName || 'Data', rows: [headers, ...rows] }]);
+}
+// The first sheet of a workbook as rows of text, the way a CSV would read:
+// a date cell becomes 'YYYY-MM-DD' (plus ' HH:MM' when it has a time), a
+// number its plain digits. Shared by the importers and the tests.
+function xlsxRowsOf(XLSX, data) {
+    const wb = XLSX.read(data, { type: 'array', cellNF: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    if (!ws || !ws['!ref']) return [];
+    const p = n => String(n).padStart(2, '0');
+    Object.keys(ws).forEach(k => {
+        const c = ws[k];
+        if (k[0] === '!' || !c || c.t !== 'n' || !c.z || !XLSX.SSF.is_date(c.z)) return;
+        const d = XLSX.SSF.parse_date_code(c.v);
+        if (!d) return;
+        let s = `${d.y}-${p(d.m)}-${p(d.d)}`;
+        if (d.H || d.M || d.S) s += ` ${p(d.H)}:${p(d.M)}` + (/s/.test(c.z) ? `:${p(d.S)}` : '');
+        ws[k] = { t: 's', v: s };
+    });
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: false })
+        .map(r => r.map(v => v == null ? '' : String(v)));
+}
+async function xlsxFileRows(file) {
+    const XLSX = await loadSheetJs();
+    return xlsxRowsOf(XLSX, await file.arrayBuffer());
+}
+function isXlsxFile(file) { return !!file && /\.xlsx?$/i.test(file.name || ''); }
+// Papa.parse for a CSV, and the same for an Excel file: its first sheet is
+// turned into CSV text first, so every importer keeps one code path.
+function parseTableFile(file, config) {
+    if (!isXlsxFile(file)) return Papa.parse(file, config);
+    xlsxFileRows(file).then(rows => {
+        Papa.parse(Papa.unparse(rows), config);
+    }).catch(err => {
+        if (typeof showLoading === 'function') showLoading(false);
+        showToast(err && err.code === 'xlsx/load' ? err.message : 'This Excel file could not be read. Save it again as .xlsx and retry.', 'error');
+    });
 }
 
 // ---- Calendar dates (YYYY-MM-DD), always in the viewer's LOCAL time ----
@@ -3581,14 +3699,7 @@ async function exportHistory() {
         e.before != null ? e.before : '', e.after != null ? e.after : '',
         e.actorName || '', e.actorEmail || '', e.actorRole || '', e.id || ''
     ]);
-    const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `tractor_history_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    if (!await exportXlsx(`tractor_history_${toISODate()}.xlsx`, headers, rows, 'History')) return;
     showToast(complete
         ? `${log.length} history events exported (complete)`
         : `${log.length} history events exported — only those stored on this device, not the full history`,
@@ -6252,7 +6363,7 @@ function updateFilterCount(data) {
 // EXPORT
 // ============================================================
 
-function exportCSV(data) {
+async function exportCSV(data) {
     if (!canCsv('export')) return;
     const exportData = Array.isArray(data) ? data : filteredData;
     if (exportData.length === 0) { showToast('No data to export', 'warning'); return; }
@@ -6261,7 +6372,7 @@ function exportCSV(data) {
     // holds heavy rows carries "Unit Group", so exporting and re-importing as
     // new units keeps each unit in its group.
     const heavyN = exportData.filter(isHeavy).length;
-    if (heavyN) { exportUnitsCSVGrouped(exportData, heavyN === exportData.length); return; }
+    if (heavyN) { await exportUnitsCSVGrouped(exportData, heavyN === exportData.length); return; }
     const headers = ['No', 'Nickname', 'Model', 'Serial Number', 'Implement', 'Implement Group', 'Status', 'Display', 'GPS', 'Steering', 'JDLink', 'Site',
                      'Year Received', 'User Category', 'GPS License', 'Display License',
                      'GPS License Start Date', 'GPS License Expiration Date',
@@ -6275,18 +6386,11 @@ function exportCSV(data) {
                      d.displayLicenseEndDate   || '',
                      d.remarks || '',
                      (!isGood(d.status) && d.breakdownReason) ? d.breakdownReason : '']);
-    const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `tractor_monitoring_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`${exportData.length} unit(s) exported to CSV`, 'success');
+    if (!await exportXlsx(`tractor_monitoring_${toISODate()}.xlsx`, headers, rows, 'Units')) return;
+    showToast(`${exportData.length} unit(s) exported to Excel`, 'success');
 }
 
-function exportUnitsCSVGrouped(exportData, heavyOnly) {
+async function exportUnitsCSVGrouped(exportData, heavyOnly) {
     const HEAVY_COLS = ['Brand', 'Machine Type', 'Asset Code', 'Work Tool', ...UNIT_GROUPS.heavy.components.map(c => c.label)];
     const heavyCells = d => [d.brand || '', d.machineType || '', d.assetCode || '', d.workTool || '',
                              ...UNIT_GROUPS.heavy.components.map(c => d[c.key] || '')];
@@ -6321,22 +6425,15 @@ function exportUnitsCSVGrouped(exportData, heavyOnly) {
         });
         prefix = 'unit_monitoring';
     }
-    const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${prefix}_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`${exportData.length} unit(s) exported to CSV`, 'success');
+    if (!await exportXlsx(`${prefix}_${toISODate()}.xlsx`, headers, rows, 'Units')) return;
+    showToast(`${exportData.length} unit(s) exported to Excel`, 'success');
 }
 
 // Export the units currently visible in the Edit Units table (honors its
 // search + status/site filters and sort). Falls back to all units when no
 // filter is active.
 function exportEditCSV() {
-    exportCSV(getEditTableRows());
+    return exportCSV(getEditTableRows());
 }
 
 // ============================================================
@@ -6374,7 +6471,7 @@ function handleEditCSVImport(file) {
     if (!canCsv('full')) return;
     if (!requireEdit('editUnits')) return;
     showLoading(true);
-    Papa.parse(file, {
+    parseTableFile(file, {
         header: true,
         skipEmptyLines: true,
         complete: result => {
@@ -9257,7 +9354,7 @@ function _implementColAliases(field) {
     return map[field.key] || [field.label];
 }
 
-function exportImplementsCSV() {
+async function exportImplementsCSV() {
     if (!canCsv('export')) return;
     if (globalImplements.length === 0) { showToast('No implements to export', 'warning'); return; }
     const sites = implSites();
@@ -9268,41 +9365,25 @@ function exportImplementsCSV() {
         (Array.isArray(d.chartOfAccounts) ? d.chartOfAccounts.filter(Boolean) : []).join('; '),
         ...sites.map(s => ownedOf(d, s))
     ]);
-    const csv = [headers, ...rows].map(row =>
-        row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `implements_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`${globalImplements.length} implement(s) exported to CSV`, 'success');
+    if (!await exportXlsx(`implements_${toISODate()}.xlsx`, headers, rows, 'Implements')) return;
+    showToast(`${globalImplements.length} implement(s) exported to Excel`, 'success');
 }
 
 function downloadImplementTemplate() {
     if (!canCsv('export')) return;
     const headers = ['No', ...IMPLEMENT_FIELDS.map(f => f.label), 'Chart of Account'];
     // One example row (No is ignored on import).
-    const sample = ['1', 'JNR Leopard E 10.0', 'John Deere', 'Scooping', 'IMP-001', '0 m', '1.2 m', '0.8 m',
+    const sample = [1, 'JNR Leopard E 10.0', 'John Deere', 'Scooping', 'IMP-001', '0 m', '1.2 m', '0.8 m',
         'Tillage', '3', 'Center', 'Manual', 'Drawbar', 'iGrade',
         '159361_Scooping; 159201_Offset Harrow'];
-    const csv = [headers, sample].map(row =>
-        row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'template_implements.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    return exportXlsx('template_implements.xlsx', headers, [sample], 'Implements');
 }
 
 function handleImplementCSVImport(file) {
     if (!canCsv('full')) return;
     if (!requireEdit('implements')) return;
     showLoading(true);
-    Papa.parse(file, {
+    parseTableFile(file, {
         header: true,
         skipEmptyLines: true,
         complete: result => {
@@ -11635,8 +11716,8 @@ function deleteSelectedDamages() {
     showToast(`${count} damage record(s) deleted`, 'success');
 }
 
-// ---- Export report (CSV, opens in Excel via UTF-8 BOM) ----
-function exportDamageCSV() {
+// ---- Export report (Excel .xlsx) ----
+async function exportDamageCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredDamages();
     if (rows.length === 0) { showToast('No damage data to export', 'warning'); return; }
@@ -11653,16 +11734,8 @@ function exportDamageCSV() {
             d.resolved ? `Done ${d.resolvedAt || ''}`.trim() : 'Open'
         ];
     });
-    const csv = [headers, ...dataRows].map(row =>
-        row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `damage_report_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} damage record(s) to CSV`, 'success');
+    if (!await exportXlsx(`damage_report_${toISODate()}.xlsx`, headers, dataRows, 'Damage')) return;
+    showToast(`Exported ${rows.length} damage record(s) to Excel`, 'success');
 }
 
 // ---- Export photos (ZIP, one folder per unit nickname) ----
@@ -11782,7 +11855,9 @@ async function exportDamagePhotosZip() {
         showLoading(false);
     }
     if (!files.length) { showToast('The photos could not be loaded — check the connection and try again', 'error'); return; }
-    files.push({ name: 'photo_list.csv', data: new TextEncoder().encode('\uFEFF' + list.map(r => r.map(csvCell).join(',')).join('\n')) });
+    // The list is an Excel sheet; if the Excel library cannot load (weak signal), a CSV rather than no list.
+    try { files.push({ name: 'photo_list.xlsx', data: await xlsxBytes([{ name: 'Photos', rows: list }]) }); }
+    catch (_) { files.push({ name: 'photo_list.csv', data: new TextEncoder().encode('\uFEFF' + list.map(r => r.map(csvCell).join(',')).join('\n')) }); }
     const url = URL.createObjectURL(makeZip(files));
     const a = document.createElement('a');
     a.href = url;
@@ -12928,8 +13003,8 @@ function deleteSelectedLicenseStock() {
     renderLicenseStockTable();
 }
 
-// ---- Export report (CSV, opens in Excel via UTF-8 BOM) ----
-function exportLicenseStockCSV() {
+// ---- Export report (Excel .xlsx) ----
+async function exportLicenseStockCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredLicenseStock();
     if (rows.length === 0) { showToast('No license data to export', 'warning'); return; }
@@ -12944,16 +13019,8 @@ function exportLicenseStockCSV() {
             r.note || ''
         ];
     });
-    const csv = [headers, ...dataRows].map(row =>
-        row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `license_stock_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} license transaction(s) to CSV`, 'success');
+    if (!await exportXlsx(`license_stock_${toISODate()}.xlsx`, headers, dataRows, 'License Stock')) return;
+    showToast(`Exported ${rows.length} license transaction(s) to Excel`, 'success');
 }
 
 // ---- Import (CSV, append-only ledger) ----
@@ -12967,18 +13034,10 @@ function downloadLicenseTemplate() {
     if (!canCsv('export')) return;
     const headers = ['Date', 'Transaction', 'License Type', 'Quantity', 'Unit', 'Serial Number', 'Notes'];
     const sample = [
-        ['2026-04-06', 'In', 'SF-RTK', '50', '', '', 'PO.GPA.2026.04.01343'],
-        ['2026-05-11', 'Distribution', 'G5 Advance', '1', 'GGCH001G', '', 'Installed on unit']
+        ['2026-04-06', 'In', 'SF-RTK', 50, '', '', 'PO.GPA.2026.04.01343'],
+        ['2026-05-11', 'Distribution', 'G5 Advance', 1, 'GGCH001G', '', 'Installed on unit']
     ];
-    const csv = [headers, ...sample].map(row =>
-        row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'license_stock_template.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    return exportXlsx('license_stock_template.xlsx', headers, sample, 'License Stock');
 }
 
 // A ledger date from a CSV, as YYYY-MM-DD. ISO passes through; D/M/YYYY
@@ -13010,7 +13069,7 @@ function handleLicenseCSVImport(file) {
     if (!canCsv('full')) return;
     if (!requireEdit('licenseStock')) return;
     showLoading(true);
-    Papa.parse(file, {
+    parseTableFile(file, {
         header: true,
         skipEmptyLines: true,
         complete: result => {

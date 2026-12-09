@@ -313,8 +313,8 @@ const { launch, BASE_URL } = require('./_env');
 
         // =============== 6. CSV ===============
         window.__blob = null;
-        exportDamageCSV();
-        const csv = window.__blob ? await window.__blob.text() : '';
+        await exportDamageCSV();
+        const csv = window.__blob ? await (async b => { const rr = xlsxRowsOf(await loadSheetJs(), await b.arrayBuffer()); return toCSV(rr[0] || [], rr.slice(1)); })(window.__blob) : '';
         const head = csv.replace(/^\\uFEFF/, '').split('\\n')[0];
         t('CSV: kolom Photo Before dan Photo After', head, head && /Photo Before"?,"?Photo After/.test(head) ? head : 'Photo Before,Photo After');
 
@@ -623,7 +623,7 @@ const { launch, BASE_URL } = require('./_env');
                    'BD100T/2026-10-12_Mechanical_Camera AI_after.jpg',
                    'BD100T/2026-10-12_Mechanical_Camera AI_before.jpg',
                    'BD100T/2026-10-12_Mechanical_Camera AI_before_2.jpg',
-                   'photo_list.csv']);
+                   'photo_list.xlsx']);
         t('ZIP: isi tiap file utuh (CRC cocok) dan berisi', [zfiles.every(f => f.crcOk), zfiles.every(f => f.size > 0), window.__blob && window.__blob.type], [true, true, 'application/zip']);
         t('ZIP: pesan menyebut jumlah foto, folder, dan yang tidak termuat', toasts.pop(), '5 photo(s) in 3 unit folder(s) — 1 could not be loaded');
 

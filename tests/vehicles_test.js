@@ -326,8 +326,8 @@ const { launch, BASE_URL } = require('./_env');
         t('edit isi pagi (hari yang sama, KM sama): tanpa pertanyaan', [asked.length, fuelLogs.find(r => r.id === early.id).note], [0, 'isi pagi']);
 
         // =============== CSV ===============
-        window.__blob = null; exportFuelCSV();
-        const csv = await window.__blob.text();
+        window.__blob = null; await exportFuelCSV();
+        const csv = await (async b => { const rr = xlsxRowsOf(await loadSheetJs(), await b.arrayBuffer()); return toCSV(rr[0] || [], rr.slice(1)); })(window.__blob);
         t('CSV: kolom odometer, jarak, liter, km/L, perlu dicek', /Odometer \\(km\\).*Distance \\(km\\).*Liters.*km\\/L \\(estimate\\).*To check/.test(csv.split('\\n')[0]), true);
 
         // =============== cadangan ===============

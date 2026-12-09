@@ -115,11 +115,13 @@ const { launch, BASE_URL } = require('./_env');
         selectedUnitIds = new Set();
 
         // =============== CSV ===============
-        let csv = null;
-        const RealBlob = window.Blob;
-        window.Blob = function (parts, o) { csv = parts.join(''); return new RealBlob(parts, o); };
-        exportUnitsCSVGrouped(unitsOfGroup(globalData, 'heavy'), true);
-        window.Blob = RealBlob;
+        let csv = null, xb = null;
+        const realURL = URL.createObjectURL, realClick = HTMLAnchorElement.prototype.click;
+        URL.createObjectURL = b => { xb = b; return 'blob:x'; };
+        HTMLAnchorElement.prototype.click = function () {};
+        await exportUnitsCSVGrouped(unitsOfGroup(globalData, 'heavy'), true);
+        URL.createObjectURL = realURL; HTMLAnchorElement.prototype.click = realClick;
+        if (xb) { const rr = xlsxRowsOf(await loadSheetJs(), await xb.arrayBuffer()); csv = toCSV(rr[0] || [], rr.slice(1)); }
         t('ekspor: header Brand', csv ? csv.split(/\\r?\\n/)[0].split(',').slice(2, 5).map(x => x.replace(/"/g, '')) : null, ['Nickname', 'Brand', 'Model']);
         let report = null;
         const realReport = showImportReport, realPapa = window.Papa;
