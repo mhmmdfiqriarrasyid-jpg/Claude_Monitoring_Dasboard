@@ -5,7 +5,7 @@
    in the background and takes over; the page then reloads itself
    (handleControllerChange in script.js). */
 
-const CACHE_NAME = 'tractor-monitor-2.51.11';
+const CACHE_NAME = 'tractor-monitor-2.51.12';
 
 // Same-origin core files — always revalidated from network first so a new
 // deploy is picked up on the next reload (falls back to cache when offline).
@@ -100,7 +100,7 @@ const NETWORK_ONLY_HOSTS = [
 // 2.47.4: big libraries kept across deploys (each deploy used to drop them, and the Excel
 // reader — ~900 KB — then had to come down again on the next import, often on a weak field
 // signal). Fetched once in the background after a deploy; served from here.
-const LIB_CACHE = 'ot-libs-1';
+const LIB_CACHE = 'ot-libs-2';   // 2.51.12: xlsx 0.20.3 (bump when a LIB_FILES file changes)
 const LIB_FILES = ['./vendor/xlsx.full.min.js'];
 const isLib = url => LIB_FILES.some(f => url.pathname.endsWith(f.slice(1)));
 
