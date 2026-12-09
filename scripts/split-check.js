@@ -22,7 +22,7 @@
 // 1 to 3 run in the test suite (tests/split_test.js). 4 is run by hand on the
 // commit that moves code:
 //
-//   node scripts/split-check.js --against <git-ref>
+//   node scripts/split-check.js --against <git-ref> [--allow-reorder]
 //
 // which compares script.js + its js/ parts now with the same at <git-ref>.
 const fs = require('fs');
@@ -211,7 +211,15 @@ function joinedParts(root = ROOT, read = f => fs.readFileSync(path.join(root, f)
     return srcs.map(src => stripPartLines(read(src))).join('');
 }
 
-module.exports = { classicScripts, analyse, joinedParts, stripPartLines, loadTimeRefs };
+// Same blocks (cut at every `// =====` banner line), in any order: proves a
+// move that changed only the order of whole sections left the code as it was.
+function sameBlocks(a, b) {
+    const blocks = t => t.split(/^(?=\/\/ ={10,}$)/m).sort();
+    const x = blocks(a), y = blocks(b);
+    return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
+module.exports = { classicScripts, analyse, joinedParts, stripPartLines, loadTimeRefs, sameBlocks };
 
 if (require.main === module) {
     const i = process.argv.indexOf('--against');
@@ -220,7 +228,9 @@ if (require.main === module) {
         const before = joinedParts(ROOT, f => execFileSync('git', ['show', `${ref}:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 }));
         const now = joinedParts();
         if (before === now) console.log(`OK  script.js + bagian di js/ identik dengan isinya di ${ref}`);
-        else {
+        else if (process.argv.includes('--allow-reorder') && sameBlocks(before, now)) {
+            console.log(`OK  isi identik dengan ${ref}; hanya urutan bagian (blok // =====) yang berubah`);
+        } else {
             const a = before.split('\n'), b = now.split('\n');
             let n = 0; while (n < a.length && a[n] === b[n]) n++;
             console.log(`BEDA  mulai baris ${n + 1} (gabungan):\n  dulu: ${a[n]}\n  kini: ${b[n]}`);
