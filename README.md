@@ -265,6 +265,8 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
 | `tests/` | Uji browser |
 | `.claude/skills/` | Skill Claude Code (Ponytail v5.2.0, MIT): `/ponytail`, `/ponytail-review`, `/ponytail-audit`, `/ponytail-debt`, `/ponytail-gain`, `/ponytail-help`. Mode `/ponytail` hanya aktif bila dipanggil; asal dan perubahan lokal di `.claude/skills/ponytail/UPSTREAM.md` |
 | `.claude/skills/ui-ux-pro-max/` | Skill Claude Code UI UX Pro Max v2.15.0 (MIT): panduan UI/UX + basis data gaya, warna, tipografi, chart, aksesibilitas; dicari dengan `python3 .claude/skills/ui-ux-pro-max/scripts/search.py`. Asal, yang sengaja tidak disalin, dan perubahan lokal di `UPSTREAM.md` di folder itu |
+| `.claude/skills/ot-*` | Skill khusus proyek ini: `ot-rules-deploy` (cek + langkah Cloud Shell saat rules berubah), `ot-release` (naik versi, tes, cek release-gate sebelum bilang "live"), `ot-pr-merge-order` (urutan merge beberapa PR) |
+| `.claude/skills/` (eksternal) | `firebase-security-rules-auditor` (Firebase/Google, Apache-2.0), `systematic-debugging` + `verification-before-completion` (Superpowers, MIT), `differential-review` (Trail of Bits, CC-BY-SA-4.0). Hanya instruksi, tanpa skrip; asal, commit, lisensi dan perubahan lokal di `UPSTREAM.md` tiap folder |
 
 ---
 
