@@ -287,12 +287,14 @@ const { launch, BASE_URL } = require('./_env');
         t('kotak keputusan: terlambat + temuan belum dicatat', ['insOverdue', 'insApply'].every(k => g.includes(k)), true);
 
         // =============== CSV ===============
-        let csv = '';
-        const realBlob = window.Blob;
-        window.Blob = function (parts, opts) { csv = parts.join(''); return new realBlob(parts, opts); };
+        let xblob = null;
+        const realURL = URL.createObjectURL, realClick = HTMLAnchorElement.prototype.click;
+        URL.createObjectURL = b => { xblob = b; return 'blob:x'; };
+        HTMLAnchorElement.prototype.click = function () {};
         navigateTo('inspection'); switchInspectionTab('reports');
-        exportInspectionCSV();
-        window.Blob = realBlob;
+        await exportInspectionCSV();
+        URL.createObjectURL = realURL; HTMLAnchorElement.prototype.click = realClick;
+        const csv = xblob ? await (async b => { const rr = xlsxRowsOf(await loadSheetJs(), await b.arrayBuffer()); return toCSV(rr[0] || [], rr.slice(1)); })(xblob) : '';
         t('CSV memuat kolom komponen dan cek berikutnya', ['Camera AI', 'Rotary Lamp Notes', 'Next Check', '2026-09-15'].every(x => csv.includes(x)), true);
 
         window.__T = T;

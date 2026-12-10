@@ -11,7 +11,9 @@
 //                          · push notifications to phones (2.18.0): new damage,
 //                            and Daily Reports / leave / inspections to approve
 //                          · housekeeping at 03:00 (2.19.0): error log > 30 days
-//                            deleted, history > 2 years archived to Storage
+//                            deleted, history > 2 years archived to Storage;
+//                            2.52.1: sign-ups pending > 30 days removed
+//                            (record + sign-in account), old error counters
 //   dailyMaintenance     02:00 WIT every day (2.35.0): the whole database
 //                        backed up to Storage (backups/<date>/, kept 30 days
 //                        and the 1st of each month for a year), then the
@@ -255,7 +257,7 @@ async function scanTicketSla(now) {
 //   · history older than 2 years moves to Storage, archives/history/YYYY-MM.json
 //     (merged with what that month's file already holds), then leaves Firestore
 const { housekeepingRun } = require('./housekeeping');
-const housekeeping = now => housekeepingRun(db, admin.storage().bucket(), now);
+const housekeeping = now => housekeepingRun(db, admin.storage().bucket(), now, admin.auth());
 
 // ---- Daily backup + thumbnails (2.35.0), 02:00 WIT ----
 const { backupRun, backupList, backupManifest, restoreMissing } = require('./backup');

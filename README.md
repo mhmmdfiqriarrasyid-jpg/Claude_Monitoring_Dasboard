@@ -25,6 +25,20 @@ Push ke branch tersebut menjalankan workflow **Tests**
 job `browser` dan `rules` lulus**; kalau ada tes yang gagal, situs live tetap di
 versi sebelumnya. Hitung sekitar 6–8 menit dari push sampai situs berubah.
 
+**Rilis paling banyak sekali sehari (sejak 2.51.11).** Setiap rilis membuat
+setiap perangkat mengunduh ulang seluruh aplikasi, dan itu berat di jaringan
+kantor. Job `release-gate` hanya meloloskan push pertama yang lulus tes pada
+hari itu (zona Asia/Jayapura). Push berikutnya di hari yang sama tetap dites,
+tapi baru tayang bersama rilis pertama hari berikutnya (biasanya push fakta tebu
+harian sekitar 05:00 WIT). Ringkasan run di tab Actions menulis "Not published"
+kalau sebuah push ditahan.
+
+Perbaikan mendesak: **Actions → Tests → Run workflow**, pilih branch kerja,
+centang **publish_now**, lalu Run. Situs tayang setelah tes lulus (~6–8 menit).
+
+Jadwal harian 06:30 WIT di workflow baru aktif kalau branch kerja dijadikan
+default branch repo (GitHub hanya menjalankan jadwal dari default branch).
+
 Syarat di GitHub: **Settings → Pages → Build and deployment → Source =
 "GitHub Actions"**, dan environment `github-pages` (Settings → Environments)
 harus mengizinkan branch kerja ini. Kalau Source dikembalikan ke
@@ -79,8 +93,8 @@ Kalau terlewat, aplikasinya tetap terbuka dan tombolnya tetap ada, tetapi
 penyimpanan ditolak diam-diam oleh server. Beberapa halaman menampilkan spanduk
 merah "Firestore rules memblokir …" saat ini terjadi — itu petunjuknya.
 
-Daftar owner di `firestore.rules` harus sama persis dengan `OWNER_EMAILS` di
-`firebase-init.js`.
+Daftar owner (UID) di `firestore.rules` harus sama persis dengan `OWNER_UIDS` di
+`firebase-init.js` dan `functions/`.
 
 ---
 
@@ -94,6 +108,20 @@ Hosting (jaringan Google). GitHub Pages tetap jalan sampai domain dipindah.
 `firebase.json` → `hosting` menyajikan `_site/`, yang dibangun
 `scripts/build-site.sh` (file yang sama dengan yang di-publish ke GitHub
 Pages) secara otomatis sebelum deploy.
+
+Sejak fase 0 migrasi (Des 2026) `build-site.sh` memakai **allowlist**: hanya
+file yang dimuat browser yang terbit. Rules, README, CLAUDE.md, `docs/`,
+`tests/`, `scripts/` dan `functions/` (kecuali `functions/dailyCore.js`) tidak
+lagi tersaji di situs. File baru yang dibutuhkan app harus ditambahkan ke
+`SITE_PATHS` di script itu; `tests/site_build_test.js` gagal kalau ada yang
+terlewat. `firebase.json` juga mengirim header keamanan (nosniff,
+X-Frame-Options SAMEORIGIN, Referrer-Policy, HSTS).
+
+CORS bucket Storage (`storage-cors.json`) sudah memuat origin `web.app` dan
+`firebaseapp.com`, supaya foto, PDF dan e-book bisa dibuka saat uji di
+`web.app`. Berlaku setelah dijalankan sekali di Cloud Shell:
+`gsutil cors set storage-cors.json gs://ot-monitoring-tractor.firebasestorage.app`.
+Origin `github.io` dihapus setelah domain pindah.
 
 Deploy dari Cloud Shell, satu perintah per langkah:
 
@@ -644,6 +672,14 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   pertama saat dibuka. Pilihan **Work place: Field / Office** (`place`): Office
   = deskripsi + minimal 1 foto, tanpa paddock. Tabel menandai Office; CSV
   menambah kolom *Work Place*. **Perlu publish ulang `firestore.rules`.**
+  **2.52.1 — batas Error log dan pendaftar lama**: `clientErrors` hanya dari akun yang
+  punya profil (pending/aktif), semua kolom berbatas panjang, e-mail = akun sendiri, dan
+  maks. **50 entri per akun per hari** lewat penghitung `errorQuota/{uid}_{hari}` yang ditulis
+  dalam batch yang sama (`logClientError`). Housekeeping 03:00: error lama dihapus sampai
+  5000/malam, penghitung lama dihapus, dan **pendaftar yang 30 hari tidak di-approve/reject
+  dihapus** (profil + akun sign-in; dicatat di `mailLog` kind `pendingExpired`). Pendaftaran
+  sendiri tetap terbuka; Firebase Auth membatasi 100 akun baru/jam per IP.
+  **Perlu deploy `firestore.rules` dan Cloud Functions.**
   **2.51.2 — status Cloud jujur**: bila daftar unit dari Firestore terputus, titik status tidak
   lagi tetap hijau. Gangguan sementara (jaringan/server) → "Cloud offline — reconnecting",
   menyambung ulang sendiri (10 s, 30 s, 60 s…). Ditolak server (rules/akses) → titik merah

@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, getDocs, collection, query, where, orderBy, updateDoc, deleteDoc } = require('firebase/firestore');
+const { doc, setDoc, getDoc, getDocs, collection, query, where, orderBy, updateDoc, deleteDoc, serverTimestamp, writeBatch, increment } = require('firebase/firestore');
 
 const T = [];
 async function check(name, p, expectOk) {
@@ -249,12 +249,12 @@ async function check(name, p, expectOk) {
 
     // ---- owner dikunci lewat UID ----
     const OWNER_UID = 'vWZZ3jz1LTdzrU5c5Q1Gzco8nh72';
-    const fake = env.authenticatedContext('penyusup', { email: 'mhmmdfiqriarrasyid@gmail.com' }).firestore();
+    const fake = env.authenticatedContext('penyusup', { email: 'owner@company.test' }).firestore();
     await check('owner: akun lain dengan email owner TIDAK bisa menjadikan dirinya owner',
-        setDoc(doc(fake, 'users', 'penyusup'), { uid: 'penyusup', email: 'mhmmdfiqriarrasyid@gmail.com', role: 'owner', status: 'active' }), false);
-    const real = env.authenticatedContext(OWNER_UID, { email: 'mhmmdfiqriarrasyid@gmail.com' }).firestore();
+        setDoc(doc(fake, 'users', 'penyusup'), { uid: 'penyusup', email: 'owner@company.test', role: 'owner', status: 'active' }), false);
+    const real = env.authenticatedContext(OWNER_UID, { email: 'owner@company.test' }).firestore();
     await check('owner: UID owner bisa membuat/memulihkan dokumennya sendiri',
-        setDoc(doc(real, 'users', OWNER_UID), { uid: OWNER_UID, email: 'mhmmdfiqriarrasyid@gmail.com', role: 'owner', status: 'active' }), true);
+        setDoc(doc(real, 'users', OWNER_UID), { uid: OWNER_UID, email: 'owner@company.test', role: 'owner', status: 'active' }), true);
 
     // ---- id dan nilai shift ----
     await check('unit: id di data berbeda dengan dokumen DITOLAK', setDoc(doc(O, 'units', 'u2'), { id: 'u1', name: 'X' }), false);
@@ -649,13 +649,58 @@ async function check(name, p, expectOk) {
     await check('S13 mailLog: pembaca License Stock terbatas satu kelompok DITOLAK', getDoc(doc(as('licT'), 'mailLog', 'm2')), false);
     await check('S13 mailLog: owner query', getDocs(query(collection(as('owner'), 'mailLog'), orderBy('at', 'desc'))), true);
     // ---- 2.19.0: catatan error + jejak belajar ----
-    const ER = { message: 'x is not defined', stack: 'at y', kind: 'error', view: 'dashboard', version: 'v2.19.0', url: '/', ua: 'UA', uid: 'nobody', email: 'n@x.id', at: 1 };
-    await check('Error log: akun mana pun mencatat errornya sendiri', setDoc(doc(as('nobody'), 'clientErrors', 'e1'), ER), true);
-    await check('Error log: atas nama akun lain DITOLAK', setDoc(doc(as('nobody'), 'clientErrors', 'e2'), { ...ER, uid: 'owner' }), false);
-    await check('Error log: pesan terlalu panjang DITOLAK', setDoc(doc(as('nobody'), 'clientErrors', 'e3'), { ...ER, message: 'x'.repeat(501) }), false);
-    await check('Error log: kolom asing DITOLAK', setDoc(doc(as('nobody'), 'clientErrors', 'e4'), { ...ER, extra: 1 }), false);
+    // 2.52.1: entri + penghitung harian dalam satu batch, seperti logClientError di firebase-init.js.
+    const DAY = Math.floor(Date.now() / 86400000);
+    const ER = { message: 'x is not defined', stack: 'at y', kind: 'error', view: 'dashboard', version: 'v2.19.0', url: '/', ua: 'UA', uid: 'nobody', email: 'nobody@x.id', at: 1, day: DAY };
+    const ERP = { ...ER, uid: 'pend', email: 'pend@x.id' };
+    const logErr = (fs, id, rec, q) => {
+        const b = writeBatch(fs), r = rec || ER;
+        b.set(doc(fs, 'clientErrors', id), r);
+        b.set(doc(fs, 'errorQuota', (q && q.qid) || `${r.uid}_${r.day}`), { count: increment(1), last: (q && q.last) || id, day: r.day }, { merge: true });
+        return b.commit();
+    };
+    await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'users', 'pend'), { uid: 'pend', email: 'pend@x.id', role: 'viewer', status: 'pending' }));
+    await check('Error log: akun mana pun mencatat errornya sendiri', logErr(as('nobody'), 'e1'), true);
+    await check('Error log: akun pending juga boleh (log masuk macet)', logErr(as('pend'), 'ep1', ERP), true);
+    await check('Error log: akun tanpa profil DITOLAK', logErr(as('ghost'), 'eg1', { ...ER, uid: 'ghost', email: 'ghost@x.id' }), false);
+    await check('Error log: tanpa penghitung (setDoc langsung) DITOLAK', setDoc(doc(as('nobody'), 'clientErrors', 'e0'), ER), false);
+    await check('Error log: atas nama akun lain DITOLAK', logErr(as('nobody'), 'e2', { ...ER, uid: 'owner' }, { qid: `nobody_${DAY}` }), false);
+    await check('Error log: e-mail akun lain DITOLAK', logErr(as('nobody'), 'e2b', { ...ER, email: 'owner@x.id' }), false);
+    await check('Error log: pesan terlalu panjang DITOLAK', logErr(as('nobody'), 'e3', { ...ER, message: 'x'.repeat(501) }), false);
+    await check('Error log: kolom view raksasa DITOLAK', logErr(as('nobody'), 'e3b', { ...ER, view: 'x'.repeat(5000) }), false);
+    await check('Error log: waktu jauh di masa depan DITOLAK', logErr(as('nobody'), 'e3c', { ...ER, at: Date.now() + 3 * 86400000 }), false);
+    await check('Error log: kolom asing DITOLAK', logErr(as('nobody'), 'e4', { ...ER, extra: 1 }), false);
+    await check('Error log: hari jauh di masa lalu DITOLAK', logErr(as('nobody'), 'e5', { ...ER, day: DAY - 5 }), false);
+    await check('Error log: hari kemarin (jam HP meleset / antre offline) diterima', logErr(as('nobody'), 'e6', { ...ER, day: DAY - 1 }), true);
+    await check('Error log: penghitung menunjuk entri lain DITOLAK', logErr(as('nobody'), 'e7', ER, { last: 'e1' }), false);
+    await check('Penghitung: ditulis sendiri tanpa entri DITOLAK', setDoc(doc(as('nobody'), 'errorQuota', `nobody_${DAY}`), { count: 1, last: 'zz', day: DAY }), false);
+    await check('Penghitung: diturunkan ke 0 DITOLAK', updateDoc(doc(as('nobody'), 'errorQuota', `nobody_${DAY}`), { count: 0 }), false);
+    await check('Penghitung: milik akun lain DITOLAK', logErr(as('nobody'), 'e8', ER, { qid: `owner_${DAY}` }), false);
+    // Batas harian 50 per akun: 'nobody' sudah punya 1 hari ini (e1).
+    let filled = true;
+    for (let i = 2; i <= 50; i++) { try { await logErr(as('nobody'), `ef${i}`); } catch (e) { filled = false; } }
+    T.push({ name: 'Error log: sampai 50 entri sehari diterima', pass: filled });
+    await check('Error log: entri ke-51 di hari yang sama DITOLAK', logErr(as('nobody'), 'ef51'), false);
+    await check('Error log: akun lain tetap bisa mencatat (batas per akun)', logErr(as('pend'), 'ep2', ERP), true);
     await check('Error log: bukan owner TIDAK bisa membaca', getDoc(doc(as('nobody'), 'clientErrors', 'e1')), false);
     await check('Error log: owner membaca dan menghapus', getDoc(doc(as('owner'), 'clientErrors', 'e1')), true);
+    await check('Penghitung: bukan owner TIDAK bisa membaca', getDoc(doc(as('nobody'), 'errorQuota', `nobody_${DAY}`)), false);
+    // ---- 2.52.0: log export (hanya bisa ditambah) ----
+    const XL = () => ({ uid: 'writer', email: 'writer' + '@x.id', name: 'Writer', role: 'staff', area: 'Damage', file: 'OT_Damage.xlsx',
+        rows: 3, filtered: false, at: serverTimestamp(), clientAt: 1, version: 'v2.52.0' });
+    await check('Export log: akun aktif mencatat export-nya sendiri', setDoc(doc(W, 'exportLog', 'x1'), XL()), true);
+    await check('Export log: atas nama akun lain DITOLAK', setDoc(doc(W, 'exportLog', 'x2'), { ...XL(), uid: 'boss', email: 'boss' + '@x.id' }), false);
+    await check('Export log: email orang lain DITOLAK', setDoc(doc(W, 'exportLog', 'x3'), { ...XL(), email: 'boss' + '@x.id' }), false);
+    await check('Export log: waktu buatan sendiri (bukan jam server) DITOLAK', setDoc(doc(W, 'exportLog', 'x4'), { ...XL(), at: 5 }), false);
+    await check('Export log: kolom asing DITOLAK', setDoc(doc(W, 'exportLog', 'x5'), { ...XL(), extra: 1 }), false);
+    await check('Export log: akun tanpa profil aktif DITOLAK', setDoc(doc(as('ghost'), 'exportLog', 'x6'), { ...XL(), uid: 'ghost', email: 'ghost' + '@x.id' }), false);
+    await check('Export log: akun khl aktif tetap tercatat', setDoc(doc(N, 'exportLog', 'x7'), { ...XL(), uid: 'nobody', email: 'nobody' + '@x.id' }), true);
+    await check('Export log: pengekspor TIDAK bisa membaca', getDoc(doc(W, 'exportLog', 'x1')), false);
+    await check('Export log: pengekspor TIDAK bisa mengubah', setDoc(doc(W, 'exportLog', 'x1'), { rows: 0 }, { merge: true }), false);
+    await check('Export log: pengekspor TIDAK bisa menghapus', deleteDoc(doc(W, 'exportLog', 'x1')), false);
+    await check('Export log: owner membaca', getDocs(query(collection(O, 'exportLog'), orderBy('at', 'desc'))), true);
+    await check('Export log: owner pun TIDAK bisa mengubah', setDoc(doc(O, 'exportLog', 'x1'), { rows: 0 }, { merge: true }), false);
+    await check('Export log: owner pun TIDAK bisa menghapus', deleteDoc(doc(O, 'exportLog', 'x1')), false);
     const LV = { itemId: 'lc_9', uid: 'nobody', name: 'N', email: 'n@x.id', firstAt: 1, lastAt: 2, count: 1 };
     await check('Jejak belajar: mencatat bukaan sendiri', setDoc(doc(as('nobody'), 'learningViews', 'lc_9__nobody'), LV), true);
     await check('Jejak belajar: id harus materi__uid sendiri', setDoc(doc(as('nobody'), 'learningViews', 'lc_9__owner'), LV), false);

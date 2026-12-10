@@ -20,7 +20,7 @@ function handleEditCSVImport(file) {
     if (!canCsv('full')) return;
     if (!requireEdit('editUnits')) return;
     showLoading(true);
-    Papa.parse(file, {
+    parseTableFile(file, {
         header: true,
         skipEmptyLines: true,
         complete: result => {

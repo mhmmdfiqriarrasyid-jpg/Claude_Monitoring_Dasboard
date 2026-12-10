@@ -717,7 +717,7 @@ function _implementColAliases(field) {
     return map[field.key] || [field.label];
 }
 
-function exportImplementsCSV() {
+async function exportImplementsCSV() {
     if (!canCsv('export')) return;
     if (globalImplements.length === 0) { showToast('No implements to export', 'warning'); return; }
     const sites = implSites();
@@ -728,41 +728,25 @@ function exportImplementsCSV() {
         (Array.isArray(d.chartOfAccounts) ? d.chartOfAccounts.filter(Boolean) : []).join('; '),
         ...sites.map(s => ownedOf(d, s))
     ]);
-    const csv = [headers, ...rows].map(row =>
-        row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `implements_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`${globalImplements.length} implement(s) exported to CSV`, 'success');
+    if (!await exportXlsx(otFileName('Implements'), headers, rows, 'Implements', { area: 'Implements' })) return;
+    showToast(`${globalImplements.length} implement(s) exported to Excel`, 'success');
 }
 
 function downloadImplementTemplate() {
     if (!canCsv('export')) return;
     const headers = ['No', ...IMPLEMENT_FIELDS.map(f => f.label), 'Chart of Account'];
     // One example row (No is ignored on import).
-    const sample = ['1', 'JNR Leopard E 10.0', 'John Deere', 'Scooping', 'IMP-001', '0 m', '1.2 m', '0.8 m',
+    const sample = [1, 'JNR Leopard E 10.0', 'John Deere', 'Scooping', 'IMP-001', '0 m', '1.2 m', '0.8 m',
         'Tillage', '3', 'Center', 'Manual', 'Drawbar', 'iGrade',
         '159361_Scooping; 159201_Offset Harrow'];
-    const csv = [headers, sample].map(row =>
-        row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'template_implements.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    return exportXlsx('OT_Template_Implements-Import.xlsx', headers, [sample], 'Implements', { area: 'Implements (import template)', rows: 0 });
 }
 
 function handleImplementCSVImport(file) {
     if (!canCsv('full')) return;
     if (!requireEdit('implements')) return;
     showLoading(true);
-    Papa.parse(file, {
+    parseTableFile(file, {
         header: true,
         skipEmptyLines: true,
         complete: result => {

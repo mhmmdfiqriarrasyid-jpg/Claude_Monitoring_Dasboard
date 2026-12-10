@@ -1,6 +1,6 @@
 [
   {
-    "origin": ["https://ot.techorchestrator.cloud", "https://mhmmdfiqriarrasyid-jpg.github.io"],
+    "origin": ["https://ot.techorchestrator.cloud", "https://ot-monitoring-tractor.web.app", "https://ot-monitoring-tractor.firebaseapp.com", "https://mhmmdfiqriarrasyid-jpg.github.io"],
     "method": ["GET", "HEAD"],
     "responseHeader": ["Content-Type", "Content-Length", "Content-Range", "Range"],
     "maxAgeSeconds": 3600

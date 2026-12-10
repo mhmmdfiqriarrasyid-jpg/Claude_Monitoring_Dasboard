@@ -1058,8 +1058,8 @@ function deleteSelectedLicenseStock() {
     renderLicenseStockTable();
 }
 
-// ---- Export report (CSV, opens in Excel via UTF-8 BOM) ----
-function exportLicenseStockCSV() {
+// ---- Export report (Excel .xlsx) ----
+async function exportLicenseStockCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredLicenseStock();
     if (rows.length === 0) { showToast('No license data to export', 'warning'); return; }
@@ -1074,16 +1074,9 @@ function exportLicenseStockCSV() {
             r.note || ''
         ];
     });
-    const csv = [headers, ...dataRows].map(row =>
-        row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `license_stock_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} license transaction(s) to CSV`, 'success');
+    const filtered = filtersActive(['licenseSearch', 'licenseTxnFilter', 'licenseTypeFilter']);
+    if (!await exportXlsx(otFileName('Licenses-Stock', { filtered }), headers, dataRows, 'License Stock', { area: 'Licenses - Stock', filtered })) return;
+    showToast(`Exported ${rows.length} license transaction(s) to Excel`, 'success');
 }
 
 // ---- Import (CSV, append-only ledger) ----
@@ -1097,18 +1090,10 @@ function downloadLicenseTemplate() {
     if (!canCsv('export')) return;
     const headers = ['Date', 'Transaction', 'License Type', 'Quantity', 'Unit', 'Serial Number', 'Notes'];
     const sample = [
-        ['2026-04-06', 'In', 'SF-RTK', '50', '', '', 'PO.GPA.2026.04.01343'],
-        ['2026-05-11', 'Distribution', 'G5 Advance', '1', 'GGCH001G', '', 'Installed on unit']
+        ['2026-04-06', 'In', 'SF-RTK', 50, '', '', 'PO.GPA.2026.04.01343'],
+        ['2026-05-11', 'Distribution', 'G5 Advance', 1, 'GGCH001G', '', 'Installed on unit']
     ];
-    const csv = [headers, ...sample].map(row =>
-        row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'license_stock_template.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    return exportXlsx('OT_Template_Licenses-Stock-Import.xlsx', headers, sample, 'License Stock', { area: 'Licenses - Stock (import template)', rows: 0 });
 }
 
 // A ledger date from a CSV, as YYYY-MM-DD. ISO passes through; D/M/YYYY
@@ -1140,7 +1125,7 @@ function handleLicenseCSVImport(file) {
     if (!canCsv('full')) return;
     if (!requireEdit('licenseStock')) return;
     showLoading(true);
-    Papa.parse(file, {
+    parseTableFile(file, {
         header: true,
         skipEmptyLines: true,
         complete: result => {

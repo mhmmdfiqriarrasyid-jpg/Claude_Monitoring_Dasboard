@@ -14,6 +14,7 @@ import {
     getDocs,
     onSnapshot,
     writeBatch,
+    increment,
     runTransaction,
     query,
     orderBy,
@@ -727,10 +728,9 @@ const auth = getAuth(app);
 // 2.29.5: photos left on this device go up once someone is signed in.
 onAuthStateChanged(auth, u => { if (u) setTimeout(() => _flushPhotoOutbox(), 5000); });
 
-// Owner allowlist — any account that signs up with one of these emails is
-// auto-promoted to role=owner with status=active. Other emails start as
+// Owner allowlist — an account with one of these Firebase Auth UIDs is
+// auto-promoted to role=owner with status=active. Every other account starts as
 // role=viewer with status=pending and must be approved by an owner.
-const OWNER_EMAILS = ['mhmmdfiqriarrasyid@gmail.com'];
 // The owner is pinned by Firebase Auth UID — an e-mail address can be
 // registered by anyone if the original account is ever deleted or renamed; a
 // UID cannot be claimed. Must match isOwnerAccount() in firestore.rules.
@@ -816,7 +816,6 @@ window.cloud = {
     transport,
     // Back to Firestore's default connection on this device (from the next open on).
     useNormalTransport() { try { localStorage.removeItem(LONG_POLL_KEY); } catch (_) {} },
-    OWNER_EMAILS,
 
     // ---- Units ----
     async saveUnit(unit) {
@@ -956,9 +955,6 @@ window.cloud = {
     // ---- Auth ----
     isOwnerAccount(user) {
         return !!user && OWNER_UIDS.includes(user.uid);
-    },
-    isOwnerEmail(email) {
-        return OWNER_EMAILS.includes((email || '').toLowerCase());
     },
     onAuthChange(callback) {
         return onAuthStateChanged(auth, callback);
@@ -1361,9 +1357,32 @@ window.cloud = {
         return st.mod.getDownloadURL(st.mod.ref(st.s, path));
     },
 
+    // ---- Export log (2.52.0): append-only, see firestore.rules exportLog ----
+    newExportLogId() { return doc(collection(db, 'exportLog')).id; },
+    // The id is chosen first, so the same id goes into the file's Export Info
+    // sheet. Offline, the write waits in the local cache and is sent later.
+    logExport(id, rec) {
+        return setDoc(doc(db, 'exportLog', id), { ...rec, at: FS.serverTimestamp() });
+    },
+    async listExportLog(n) {
+        const snap = await getDocs(query(collection(db, 'exportLog'), orderBy('at', 'desc'), limit(n || 300)));
+        return snap.docs.map(d => {
+            const r = d.data();
+            return { ...r, id: d.id, at: r.at && typeof r.at.toMillis === 'function' ? r.at.toMillis() : (r.clientAt || 0) };
+        });
+    },
+
     // ---- Error log (2.19.0) ----
+    // 2.52.1: each entry also moves this account's counter for the day
+    // (errorQuota/{uid}_{day}) in the same batch; the rules allow 50 a day.
+    // Over that the batch is refused, and the entry is dropped.
     async logClientError(rec) {
-        await setDoc(doc(collection(db, 'clientErrors')), rec);
+        const day = Math.floor(Date.now() / 86400000);
+        const ref = doc(collection(db, 'clientErrors'));
+        const batch = writeBatch(db);
+        batch.set(ref, { ...rec, day });
+        batch.set(doc(db, 'errorQuota', `${rec.uid}_${day}`), { count: increment(1), last: ref.id, day }, { merge: true });
+        await batch.commit();
     },
     async listClientErrors(n) {
         const snap = await getDocs(query(collection(db, 'clientErrors'), orderBy('at', 'desc'), limit(n || 200)));

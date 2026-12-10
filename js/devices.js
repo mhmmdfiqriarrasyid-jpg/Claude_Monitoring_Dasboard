@@ -505,7 +505,7 @@ function deleteDevice(id) {
     );
 }
 
-function exportDeviceCSV() {
+async function exportDeviceCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredDevices();
     if (rows.length === 0) { showToast('No devices to export', 'warning'); return; }
@@ -522,15 +522,9 @@ function exportDeviceCSV() {
         (() => { const h = d.allocationHistory || []; const l = h[h.length - 1]; return l ? `${l.returnedAt} (${[l.division, l.recipientName].filter(Boolean).join(', ')})` : ''; })(),
         d.batterySn || ''
     ]);
-    const csv = toCSV(headers, dataRows);
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `perangkat_gudang_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} devices to CSV`, 'success');
+    const filtered = filtersActive(['devStatusFilter', 'devTypeFilter', 'devLocationFilter', 'devBrandFilter', 'devSearch']);
+    if (!await exportXlsx(otFileName('Warehouse-Devices', { filtered }), headers, dataRows, 'Devices', { area: 'Warehouse - Devices', filtered })) return;
+    showToast(`Exported ${rows.length} devices to Excel`, 'success');
 }
 
 // Devices fitted to one tractor — surfaced on the unit profile.

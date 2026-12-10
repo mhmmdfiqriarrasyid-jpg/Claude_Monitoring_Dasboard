@@ -9776,6 +9776,7 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
 
     /* Waiting for approval */
     .usr-pending__list { display: flex; flex-direction: column; }
+    .usr-pending__note { margin: -4px 0 10px; }
     .usr-pend {
         display: flex;
         flex-wrap: wrap;

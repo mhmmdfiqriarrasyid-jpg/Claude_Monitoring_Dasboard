@@ -933,10 +933,10 @@ function setupEventListeners() {
         e.preventDefault();
         dropZone.style.borderColor = '';
         const file = e.dataTransfer.files[0];
-        if (file && file.name.endsWith('.csv')) {
+        if (file && /\.(csv|xlsx?)$/i.test(file.name)) {
             handleEditCSVImport(file);
         } else {
-            showToast('Please upload a .csv file', 'error');
+            showToast('Please upload an Excel (.xlsx) or .csv file', 'error');
         }
     });
 
@@ -1625,6 +1625,29 @@ async function openErrorLog() {
     </li>`).join('');
 }
 function closeErrorLog() { document.getElementById('errorLogModal').classList.remove('open'); }
+// 2.52.0: who exported what. Read-only — entries cannot be changed or deleted.
+async function openExportLog() {
+    if (!isOwner()) return;
+    const modal = document.getElementById('errorLogModal');
+    document.getElementById('errorLogTitle').innerHTML = '<i class="fas fa-file-export"></i> Export log';
+    modal.dataset.mode = 'exports';
+    document.getElementById('errorLogDesc').textContent = 'Every export from the dashboard, newest first: who, when, which page and file. Entries cannot be changed or deleted. The Export ID is also inside each Excel file (sheet "Export Info").';
+    document.getElementById('errorLogClearBtn').hidden = true;
+    document.getElementById('errorLogCount').textContent = '';
+    modal.classList.add('open');
+    const list = document.getElementById('errorLogList');
+    list.innerHTML = '<li class="category-empty">Loading…</li>';
+    let rows = [];
+    try { rows = window.cloud && window.cloud.listExportLog ? await window.cloud.listExportLog(300) : []; }
+    catch (err) { list.innerHTML = `<li class="category-empty">Could not load the export log${err && err.code === 'permission-denied' ? ' — publish the latest firestore.rules' : ''}.</li>`; return; }
+    document.getElementById('errorLogCount').textContent = `${rows.length} export${rows.length === 1 ? '' : 's'} (newest 300)`;
+    if (!rows.length) { list.innerHTML = '<li class="category-empty">No exports recorded yet.</li>'; return; }
+    list.innerHTML = rows.map(r => `<li class="errlog-item">
+        <div class="errlog-item__head"><strong>${escapeHtml(r.name || r.email || r.uid || 'unknown')}</strong> · ${escapeHtml(r.area || '')}</div>
+        <div class="errlog-item__meta">${escapeHtml(toLocalDateTime(r.at || 0))} · ${escapeHtml(r.file || '')} · ${Number(r.rows) || 0} row(s)${r.filtered ? ' · filtered' : ''} · ${escapeHtml(r.email || '')} · ${escapeHtml(r.role || '')}</div>
+        <div class="errlog-item__meta">Export ID ${escapeHtml(r.id || '')} · ${escapeHtml(r.version || '')}</div>
+    </li>`).join('');
+}
 async function clearErrorLog() {
     if (!isOwner() || document.getElementById('errorLogModal').dataset.mode !== 'errors' || !confirm('Delete every entry in the error log?')) return;
     try { await window.cloud.clearClientErrors(); showToast('Error log cleared', 'success'); }
@@ -1731,6 +1754,228 @@ function csvCell(value) {
 
 function toCSV(headers, rows) {
     return [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
+}
+
+// ---- Excel (.xlsx) export and import (2.52.0) ----
+// Every table export is a real Excel workbook, written with the self-hosted
+// SheetJS (loadSheetJs, js/paddocks.js — loaded on first use only). Cells are
+// typed: numbers stay numbers, a 'YYYY-MM-DD' (optionally ' HH:MM[:SS]')
+// string becomes a real date, everything else is text. A text cell is never a
+// formula, whatever it starts with, so the CSV apostrophe trick is not needed.
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const XLSX_ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2})(?::(\d{2}))?)?$/;
+function xlsxCell(v) {
+    if (v == null || v === '') return null;
+    if (typeof v === 'number') return Number.isFinite(v) ? { t: 'n', v } : { t: 's', v: String(v) };
+    if (typeof v === 'boolean') return { t: 'b', v };
+    const s = String(v);
+    const m = XLSX_ISO_DATE.exec(s);
+    if (m) {
+        const y = +m[1], mo = +m[2], d = +m[3];
+        const ms = Date.UTC(y, mo - 1, d), dt = new Date(ms);
+        const timeOk = m[4] == null || (+m[4] < 24 && +m[5] < 60 && +(m[6] || 0) < 60);
+        if (y >= 1900 && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d && timeOk) {
+            // Excel's day 0 is 1899-12-30 (it keeps 1900 as a leap year).
+            let serial = (ms - Date.UTC(1899, 11, 30)) / 86400000;
+            if (m[4] == null) return { t: 'n', v: serial, z: 'yyyy-mm-dd' };
+            serial += (+m[4] * 3600 + +m[5] * 60 + +(m[6] || 0)) / 86400;
+            return { t: 'n', v: serial, z: m[6] != null ? 'yyyy-mm-dd hh:mm:ss' : 'yyyy-mm-dd hh:mm' };
+        }
+    }
+    return { t: 's', v: s.length > 32767 ? s.slice(0, 32767) : s };   // Excel's cell limit
+}
+function xlsxSheet(XLSX, rows, filter) {
+    const ws = {}, widths = [];
+    let maxC = 0;
+    rows.forEach((row, r) => (row || []).forEach((v, c) => {
+        const cell = xlsxCell(v);
+        if (!cell) return;
+        ws[XLSX.utils.encode_cell({ r, c })] = cell;
+        if (c > maxC) maxC = c;
+        const len = cell.z ? cell.z.length : Math.max(...String(cell.v).split('\n').map(l => l.length));
+        widths[c] = Math.max(widths[c] || 0, Math.min(len, 60));
+    }));
+    ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(rows.length - 1, 0), c: maxC } });
+    ws['!cols'] = Array.from({ length: maxC + 1 }, (_, c) => ({ wch: Math.max(6, (widths[c] || 0) + 2) }));
+    const head = rows[0] || [];
+    if (filter !== false && rows.length > 1 && head.length) {
+        ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: head.length - 1 } }) };
+    }
+    return ws;
+}
+function xlsxSheetName(name, used) {
+    let n = String(name || 'Sheet').replace(/[\[\]:*?\/\\]/g, '-').trim().slice(0, 31) || 'Sheet';
+    for (let i = 2; used.has(n.toLowerCase()); i++) n = `${n.slice(0, 28)} ${i}`;
+    used.add(n.toLowerCase());
+    return n;
+}
+// ---- Export file names (2.52.0) ----
+// OT_<Page>[-<Section>]_[<Scope>_][Filtered_]<when>.<ext>, the page names as the
+// menu shows them. <when> is the export's local date and time (2026-12-09_0830),
+// or the period the file covers when it is one (a week, a month).
+function otStamp(d) {
+    d = d || new Date();
+    const p = n => String(n).padStart(2, '0');
+    return `${toISODate(d)}_${p(d.getHours())}${p(d.getMinutes())}`;
+}
+function otFileName(page, opts) {
+    opts = opts || {};
+    return ['OT', page, opts.scope, opts.filtered ? 'Filtered' : '', opts.period || otStamp()]
+        .filter(Boolean).join('_') + '.' + (opts.ext || 'xlsx');
+}
+// True when any of these filter controls (inputs, selects, checkboxes) is set.
+function filtersActive(ids) {
+    return ids.some(id => {
+        const el = document.getElementById(id);
+        if (!el) return false;
+        return el.type === 'checkbox' ? !!el.checked : String(el.value || '').trim() !== '';
+    });
+}
+
+// ---- Who exported what (2.52.0) ----
+// Two layers. In the file: a last sheet "Export Info" (protected) and the
+// workbook's Author — a marker, not a lock: any spreadsheet tool can strip it.
+// On the server: an append-only exportLog entry with the same Export ID, which
+// nobody can change or delete from the app (firestore.rules). The owner reads
+// it under "Export log".
+function exportActor() {
+    const u = typeof currentUser !== 'undefined' ? currentUser : null;
+    const d = typeof currentUserDoc !== 'undefined' ? currentUserDoc : null;
+    if (!u) return { uid: '', email: '', name: 'Not signed in', role: '' };
+    return { uid: u.uid, email: u.email || '', role: (d && d.role) || '',
+             name: (d && d.displayName) || u.displayName || (u.email || '').split('@')[0] };
+}
+// meta: { area, file, rows, filtered } → the record (with its Export ID) for both layers.
+function newExportRecord(meta) {
+    const who = exportActor();
+    let id = '';
+    try { id = window.cloud && window.cloud.isReady && window.cloud.newExportLogId ? window.cloud.newExportLogId() : ''; } catch (_) { id = ''; }
+    return { id: id || `local_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        uid: who.uid, email: who.email, name: String(who.name || '').slice(0, 120), role: String(who.role || '').slice(0, 40),
+        area: String(meta.area || '').slice(0, 60), file: String(meta.file || '').slice(0, 160),
+        rows: Math.max(0, Math.floor(Number(meta.rows) || 0)), filtered: !!meta.filtered,
+        clientAt: Date.now(), version: String(typeof APP_VERSION === 'string' ? APP_VERSION : '').slice(0, 20) };
+}
+function exportInfoRows(rec) {
+    let tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { tz = ''; }
+    return [
+        ['Export Info', ''],
+        ['Exported by', rec.name],
+        ['Email', rec.email],
+        ['Role', rec.role],
+        ['Exported at', toLocalDateTime(rec.clientAt)],
+        ['Time zone', tz],
+        ['Page', rec.area],
+        ['File', rec.file],
+        ['Rows', rec.rows],
+        ['Filtered', rec.filtered ? 'Yes — only the rows shown on screen' : 'No'],
+        ['App version', rec.version],
+        ['Export ID', rec.id],
+        ['', ''],
+        ['Note', 'Every export is recorded in the dashboard Export log under this Export ID. ' +
+                 'A file whose details do not match that log entry has been changed after export.']
+    ];
+}
+function xlsxStampWorkbook(XLSX, wb, rec, used) {
+    const ws = xlsxSheet(XLSX, exportInfoRows(rec), false);
+    ws['!cols'] = [{ wch: 14 }, { wch: 70 }];
+    // A deterrent against casual edits only (Excel's sheet password is weak by design).
+    ws['!protect'] = { password: Math.random().toString(36).slice(2, 12) };
+    XLSX.utils.book_append_sheet(wb, ws, xlsxSheetName('Export Info', used));
+    wb.Props = { Title: rec.file, Subject: `OT Dashboard export — ${rec.area}`, Author: rec.name,
+                 LastAuthor: rec.name, Company: 'OT Dashboard', CreatedDate: new Date(rec.clientAt) };
+    wb.Custprops = { 'Exported by': rec.name, 'Exported by email': rec.email, 'Export ID': rec.id, 'Exported at': toLocalDateTime(rec.clientAt) };
+}
+// Sends the record to the server log. Never blocks the export: offline, the
+// write waits in the local cache; refused (rules not published), it is noted
+// in the Error log so the owner sees it.
+function logExport(rec) {
+    try {
+        if (!rec || !rec.uid || rec.id.startsWith('local_') || !window.cloud || !window.cloud.logExport) {
+            if (rec && rec.uid) reportClientError('warn', `Export not logged (offline at start): ${rec.area} ${rec.file}`, '', '');
+            return;
+        }
+        const { id, ...data } = rec;
+        window.cloud.logExport(id, data).catch(err => {
+            reportClientError('warn', `Export log not saved (${(err && err.code) || 'error'}): ${rec.area} ${rec.file}`, '', '');
+        });
+    } catch (_) { /* never let logging break an export */ }
+}
+// For files that are not workbooks (JSON backup, photo ZIP): the server log only.
+function recordExport(meta) { const rec = newExportRecord(meta); logExport(rec); return rec; }
+
+// sheets: [{ name, rows (the first row is the header), filter (default true) }]
+// rec (optional): stamps the workbook with an Export Info sheet.
+async function xlsxBytes(sheets, rec) {
+    const XLSX = await loadSheetJs();
+    const wb = XLSX.utils.book_new(), used = new Set();
+    sheets.forEach(s => XLSX.utils.book_append_sheet(wb, xlsxSheet(XLSX, s.rows, s.filter), xlsxSheetName(s.name, used)));
+    if (rec) xlsxStampWorkbook(XLSX, wb, rec, used);
+    return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true }));
+}
+// Builds, stamps, downloads and logs the workbook. meta: { area, filtered,
+// rows (default: data rows of the first sheet) }. Resolves true when the file
+// was handed to the browser, false (after saying why) when the Excel library
+// did not load.
+async function downloadXlsx(fileName, sheets, meta) {
+    meta = meta || {};
+    const rec = newExportRecord({ area: meta.area || (sheets[0] && sheets[0].name) || '', file: fileName,
+        rows: meta.rows != null ? meta.rows : Math.max(0, ((sheets[0] && sheets[0].rows.length) || 1) - 1), filtered: meta.filtered });
+    let bytes;
+    try {
+        bytes = await xlsxBytes(sheets, rec);
+    } catch (err) {
+        showToast(err && err.code === 'xlsx/load' ? err.message : 'The Excel file could not be made. Try again.', 'error');
+        return false;
+    }
+    const url = URL.createObjectURL(new Blob([bytes], { type: XLSX_MIME }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    logExport(rec);
+    return true;
+}
+function exportXlsx(fileName, headers, rows, sheetName, meta) {
+    return downloadXlsx(fileName, [{ name: sheetName || 'Data', rows: [headers, ...rows] }], { area: sheetName, ...(meta || {}) });
+}
+// The first sheet of a workbook as rows of text, the way a CSV would read:
+// a date cell becomes 'YYYY-MM-DD' (plus ' HH:MM' when it has a time), a
+// number its plain digits. Shared by the importers and the tests.
+function xlsxRowsOf(XLSX, data) {
+    const wb = XLSX.read(data, { type: 'array', cellNF: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    if (!ws || !ws['!ref']) return [];
+    const p = n => String(n).padStart(2, '0');
+    Object.keys(ws).forEach(k => {
+        const c = ws[k];
+        if (k[0] === '!' || !c || c.t !== 'n' || !c.z || !XLSX.SSF.is_date(c.z)) return;
+        const d = XLSX.SSF.parse_date_code(c.v);
+        if (!d) return;
+        let s = `${d.y}-${p(d.m)}-${p(d.d)}`;
+        if (d.H || d.M || d.S) s += ` ${p(d.H)}:${p(d.M)}` + (/s/.test(c.z) ? `:${p(d.S)}` : '');
+        ws[k] = { t: 's', v: s };
+    });
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: false })
+        .map(r => r.map(v => v == null ? '' : String(v)));
+}
+async function xlsxFileRows(file) {
+    const XLSX = await loadSheetJs();
+    return xlsxRowsOf(XLSX, await file.arrayBuffer());
+}
+function isXlsxFile(file) { return !!file && /\.xlsx?$/i.test(file.name || ''); }
+// Papa.parse for a CSV, and the same for an Excel file: its first sheet is
+// turned into CSV text first, so every importer keeps one code path.
+function parseTableFile(file, config) {
+    if (!isXlsxFile(file)) return Papa.parse(file, config);
+    xlsxFileRows(file).then(rows => {
+        Papa.parse(Papa.unparse(rows), config);
+    }).catch(err => {
+        if (typeof showLoading === 'function') showLoading(false);
+        showToast(err && err.code === 'xlsx/load' ? err.message : 'This Excel file could not be read. Save it again as .xlsx and retry.', 'error');
+    });
 }
 
 // ---- Calendar dates (YYYY-MM-DD), always in the viewer's LOCAL time ----
@@ -3581,14 +3826,7 @@ async function exportHistory() {
         e.before != null ? e.before : '', e.after != null ? e.after : '',
         e.actorName || '', e.actorEmail || '', e.actorRole || '', e.id || ''
     ]);
-    const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `tractor_history_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    if (!await exportXlsx(otFileName('History'), headers, rows, 'History', { area: 'History' })) return;
     showToast(complete
         ? `${log.length} history events exported (complete)`
         : `${log.length} history events exported — only those stored on this device, not the full history`,
@@ -3857,6 +4095,7 @@ async function exportBackup() {
     a.download = `tractor_backup_${toISODate()}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    recordExport({ area: 'Backup (JSON)', file: a.download, rows: globalData.length });   // 2.52.0: in the Export log too
     // Say what it holds AND what it does not. The old toast named the four
     // collections it saved, which read as a complete list when eleven others
     // were missing.
@@ -6252,16 +6491,18 @@ function updateFilterCount(data) {
 // EXPORT
 // ============================================================
 
-function exportCSV(data) {
+// filtered: whether the rows are a filtered view (the Edit Units table passes its own).
+async function exportCSV(data, filtered) {
     if (!canCsv('export')) return;
     const exportData = Array.isArray(data) ? data : filteredData;
+    if (filtered == null) filtered = filtersActive(['searchInput', 'statusFilter', 'siteFilter', 'componentFilter']);
     if (exportData.length === 0) { showToast('No data to export', 'warning'); return; }
     // Three shapes. No heavy rows: today's file, verbatim. Heavy only: its own
     // columns. Mixed: today's 21 columns plus the heavy ones. Every shape that
     // holds heavy rows carries "Unit Group", so exporting and re-importing as
     // new units keeps each unit in its group.
     const heavyN = exportData.filter(isHeavy).length;
-    if (heavyN) { exportUnitsCSVGrouped(exportData, heavyN === exportData.length); return; }
+    if (heavyN) { await exportUnitsCSVGrouped(exportData, heavyN === exportData.length, filtered); return; }
     const headers = ['No', 'Nickname', 'Model', 'Serial Number', 'Implement', 'Implement Group', 'Status', 'Display', 'GPS', 'Steering', 'JDLink', 'Site',
                      'Year Received', 'User Category', 'GPS License', 'Display License',
                      'GPS License Start Date', 'GPS License Expiration Date',
@@ -6275,18 +6516,11 @@ function exportCSV(data) {
                      d.displayLicenseEndDate   || '',
                      d.remarks || '',
                      (!isGood(d.status) && d.breakdownReason) ? d.breakdownReason : '']);
-    const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `tractor_monitoring_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`${exportData.length} unit(s) exported to CSV`, 'success');
+    if (!await exportXlsx(otFileName('Units', { scope: 'Tractor', filtered }), headers, rows, 'Units', { area: 'Units', filtered })) return;
+    showToast(`${exportData.length} unit(s) exported to Excel`, 'success');
 }
 
-function exportUnitsCSVGrouped(exportData, heavyOnly) {
+async function exportUnitsCSVGrouped(exportData, heavyOnly, filtered) {
     const HEAVY_COLS = ['Brand', 'Machine Type', 'Asset Code', 'Work Tool', ...UNIT_GROUPS.heavy.components.map(c => c.label)];
     const heavyCells = d => [d.brand || '', d.machineType || '', d.assetCode || '', d.workTool || '',
                              ...UNIT_GROUPS.heavy.components.map(c => d[c.key] || '')];
@@ -6299,7 +6533,7 @@ function exportUnitsCSVGrouped(exportData, heavyOnly) {
                    d.status, ...UNIT_GROUPS.heavy.components.map(c => d[c.key] || ''),
                    d.site, d.yearReceived || '', d.userCategory || '', d.remarks || '',
                    (!isGood(d.status) && d.breakdownReason) ? d.breakdownReason : '']);
-        prefix = UNIT_GROUPS.heavy.csvPrefix;
+        prefix = 'Heavy';
     } else {
         headers = ['No', 'Nickname', 'Model', 'Serial Number', 'Implement', 'Implement Group', 'Status', 'Display', 'GPS', 'Steering', 'JDLink', 'Site',
                    'Year Received', 'User Category', 'GPS License', 'Display License',
@@ -6319,24 +6553,17 @@ function exportUnitsCSVGrouped(exportData, heavyOnly) {
                 d.remarks || '', (!isGood(d.status) && d.breakdownReason) ? d.breakdownReason : '',
                 unitGroupOf(d), ...(h ? heavyCells(d) : HEAVY_COLS.map(() => ''))];
         });
-        prefix = 'unit_monitoring';
+        prefix = 'All';
     }
-    const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${prefix}_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`${exportData.length} unit(s) exported to CSV`, 'success');
+    if (!await exportXlsx(otFileName('Units', { scope: prefix, filtered: !!filtered }), headers, rows, 'Units', { area: 'Units', filtered: !!filtered })) return;
+    showToast(`${exportData.length} unit(s) exported to Excel`, 'success');
 }
 
 // Export the units currently visible in the Edit Units table (honors its
 // search + status/site filters and sort). Falls back to all units when no
 // filter is active.
 function exportEditCSV() {
-    exportCSV(getEditTableRows());
+    return exportCSV(getEditTableRows(), filtersActive(['editSearch', 'editStatusFilter', 'editSiteFilter']));
 }
 
 // ============================================================
@@ -7337,7 +7564,7 @@ function setupAuth() {
                 : await window.cloud.getUserDoc(user.uid);
             if (!profile) {
                 profile = await window.cloud.createUserDoc(user);
-            } else if ((window.cloud.isOwnerAccount ? window.cloud.isOwnerAccount(user) : window.cloud.isOwnerEmail(user.email)) &&
+            } else if ((window.cloud.isOwnerAccount && window.cloud.isOwnerAccount(user)) &&
                        (profile.role !== 'owner' || profile.status !== 'active')) {
                 // Owner allowlist takes precedence — repair the doc.
                 profile = await window.cloud.ensureOwnerDoc(user);

@@ -21,6 +21,12 @@
 ## Versioning
 - Semver: patch for small changes, minor for features.
 - Always bump `APP_VERSION` (js/version.js) and `CACHE_NAME` (service-worker.js) together.
+- At most one release a day (since 2.51.11): CI job `release-gate` publishes only the first green
+  push of the day (Asia/Jayapura); later pushes go live with the next day's first push. So a
+  merged change may not be live yet: check the run summary before telling the owner it is live.
+  Urgent fix: workflow_dispatch on the working branch with `publish_now` (the owner, or
+  `gh api -X POST repos/{owner}/{repo}/actions/workflows/tests.yml/dispatches -f ref=<branch> -f inputs[publish_now]=true`
+  only with the owner's OK).
 
 ## script.js is split into parts (since 2.51.3)
 - script.js is the core; parts of it live in `js/*.js`, loaded right after it as classic scripts

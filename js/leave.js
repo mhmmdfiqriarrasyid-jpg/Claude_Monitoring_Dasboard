@@ -683,7 +683,7 @@ function reviseLeave(id) {
     );
 }
 
-function exportLeaveCSV() {
+async function exportLeaveCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredLeave();
     if (rows.length === 0) { showToast('No requests to export', 'warning'); return; }
@@ -705,15 +705,9 @@ function exportLeaveCSV() {
         r.revisionNote || '',
         r.createdBy || ''
     ]);
-    const csv = toCSV(headers, body);
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `leave_sick_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} request(s) to CSV`, 'success');
+    const filtered = filtersActive(['lvFrom', 'lvTo', 'lvMemberFilter', 'lvCompanyFilter', 'lvApprovalFilter', 'lvTypeFilter', 'lvMineFilter', 'lvSearch']);
+    if (!await exportXlsx(otFileName('Team-Leave-Sick', { filtered }), headers, body, 'Leave & Sick', { area: 'Team - Leave & Sick', filtered })) return;
+    showToast(`Exported ${rows.length} request(s) to Excel`, 'success');
 }
 
 __otPartLoaded('leave');

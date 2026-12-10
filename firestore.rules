@@ -912,14 +912,85 @@ service cloud.firestore {
         && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 120
         && request.resource.data.get('count', 0) is int;
     }
+    // 2.52.0: one entry per data export (who, when, what). Append-only: an active
+    // account adds its OWN entry, stamped with the server's time; nobody — the
+    // owner included — can change or delete one from the app. Only the owner reads.
+    match /exportLog/{id} {
+      allow read: if isOwner();
+      allow create: if isActive()
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'role', 'area', 'file', 'rows', 'filtered', 'at', 'clientAt', 'version'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.at == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.role is string && request.resource.data.role.size() <= 40
+        && request.resource.data.area is string && request.resource.data.area.size() <= 60
+        && request.resource.data.file is string && request.resource.data.file.size() <= 160
+        && request.resource.data.rows is int && request.resource.data.rows >= 0
+        && request.resource.data.filtered is bool
+        && request.resource.data.clientAt is int
+        && request.resource.data.version is string && request.resource.data.version.size() <= 20;
+      allow update, delete: if false;
+    }
     match /clientErrors/{id} {
       allow read, delete: if isOwner();
-      allow create: if isSignedIn() && request.resource.data.get('uid', '') == request.auth.uid
-        && request.resource.data.keys().hasOnly(['message', 'stack', 'kind', 'view', 'version', 'url', 'ua', 'uid', 'email', 'at'])
+      // 2.52.1: see the helpers below the block.
+      allow create: if hasProfile()
+        && request.resource.data.keys().hasOnly(['message', 'stack', 'kind', 'view', 'version', 'url', 'ua', 'uid', 'email', 'at', 'day'])
+        && request.resource.data.get('uid', '') == request.auth.uid
+        && request.resource.data.get('email', '') == request.auth.token.get('email', '')
         && request.resource.data.get('message', '') is string && request.resource.data.get('message', '').size() <= 500
         && request.resource.data.get('stack', '') is string && request.resource.data.get('stack', '').size() <= 2000
         && request.resource.data.get('ua', '') is string && request.resource.data.get('ua', '').size() <= 200
-        && request.resource.data.get('url', '') is string && request.resource.data.get('url', '').size() <= 200;
+        && request.resource.data.get('url', '') is string && request.resource.data.get('url', '').size() <= 200
+        && request.resource.data.get('kind', '') is string && request.resource.data.get('kind', '').size() <= 20
+        && request.resource.data.get('view', '') is string && request.resource.data.get('view', '').size() <= 60
+        && request.resource.data.get('version', '') is string && request.resource.data.get('version', '').size() <= 20
+        && request.resource.data.get('at', 0) is int
+        // Not from the future (a day of clock skew allowed): a far-future 'at'
+        // would sit on top of the owner's list and never age out.
+        && request.resource.data.get('at', 0) <= request.time.toMillis() + 86400000
+        && errDayOk(request.resource.data.get('day', null))
+        // The counter moves by one in the same batch, and names this entry.
+        && getAfter(errQuotaPath(request.resource.data.day)).data.get('last', '') == id;
+    }
+    // 2.52.1: the error log is written by any account that has a profile —
+    // pending ones too, a stuck sign-in is what it is for — but no longer
+    // without limit: every entry is counted in errorQuota/{uid}_{day}, in the
+    // same batch, at most 50 a day per account. Before this, one signed-up
+    // account could fill the log (the owner's list shows the newest 200, and
+    // housekeeping cleared 500 a night). Every field is typed and short, and
+    // it carries the account's own uid and e-mail.
+    // day = whole UTC days since 1970 (Math.floor(Date.now() / 86400000));
+    // yesterday and tomorrow pass too, for a phone whose clock is a little off
+    // or an entry that waited offline overnight.
+    function errDayOk(day) {
+      let today = math.floor(request.time.toMillis() / 86400000);
+      return day is int && day >= today - 1 && day <= today + 1;
+    }
+    function hasProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && myDoc().data.get('status', '') in ['pending', 'active'];
+    }
+    function errQuotaPath(day) {
+      return /databases/$(database)/documents/errorQuota/$(request.auth.uid + '_' + string(day));
+    }
+    // The counter itself: {count, last, day}. It only ever goes up by one, to
+    // at most 50, and only together with the new entry it names — never on
+    // its own, never for an entry that already exists. Nobody reads it from
+    // the app; housekeeping removes old days.
+    match /errorQuota/{qid} {
+      allow read, delete: if isOwner();
+      allow create, update: if hasProfile()
+        && request.resource.data.keys().hasOnly(['count', 'last', 'day'])
+        && errDayOk(request.resource.data.get('day', null))
+        && qid == request.auth.uid + '_' + string(request.resource.data.day)
+        && request.resource.data.count == (resource == null ? 1 : resource.data.get('count', 0) + 1)
+        && request.resource.data.count <= 50
+        && request.resource.data.get('last', '') is string
+        && request.resource.data.last.size() > 0 && request.resource.data.last.size() <= 40
+        && !exists(/databases/$(database)/documents/clientErrors/$(request.resource.data.last))
+        && existsAfter(/databases/$(database)/documents/clientErrors/$(request.resource.data.last));
     }
     // 2.45.0: the id is an FCM registration token's shape (letters, digits, '_', '-', ':';
     // 100–400 characters): made-up ids by the hundred made a notice's pushes fail for everyone.
