@@ -23,7 +23,11 @@ const { launch, BASE_URL } = require('./_env');
     const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
     t('CSP terpasang', !!csp, true);
     t('CSP: object-src none, base-uri self', /object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp), true);
-    t('CSP: script hanya dari situs ini + Firebase/reCAPTCHA', (csp.match(/script-src ([^;]+)/) || [])[1], "'self' 'unsafe-inline' https://www.gstatic.com https://www.google.com");
+    t('CSP: script hanya dari situs ini + Firebase', (csp.match(/script-src ([^;]+)/) || [])[1], "'self' 'unsafe-inline' https://www.gstatic.com");
+    // 2.51.12: App Check (reCAPTCHA) is off since 2.51.10, so its hosts leave the CSP.
+    t('2.51.12: CSP tanpa host reCAPTCHA', /www\.google\.com|recaptcha\.google\.com/.test(csp), false);
+    t('2.51.12: CSP tetap mengizinkan Firebase Auth/Firestore/Functions',
+        ["connect-src 'self' https://*.googleapis.com", 'https://*.cloudfunctions.net', "frame-src 'self' https://ot-monitoring-tractor.firebaseapp.com"].every(x => csp.includes(x)), true);
     ['vendor/chart.umd.js', 'vendor/papaparse.min.js', 'vendor/xlsx.full.min.js', 'vendor/fonts.css',
      'vendor/fontawesome/css/all.min.css', 'vendor/fontawesome/webfonts/fa-solid-900.woff2']
         .forEach(f => t(`ada ${f}`, fs.existsSync(path.join(root, f)), true));
