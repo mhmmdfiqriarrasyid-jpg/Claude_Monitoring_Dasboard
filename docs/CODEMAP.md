@@ -112,7 +112,7 @@ Firebase: `ot_firestore_long_polling`, `ot_push_token`. Attachment besar: Indexe
 ## 6. Tes, deploy, alat
 
 - `npm test` → `tests/run.js` (daftar `SUITES`); suite baru harus ditambahkan ke sana.
-- `scripts/split-check.js` (aturan parts), `scripts/rules-diff.js`, `scripts/build-site.sh` (isi situs Pages).
+- `scripts/split-check.js` (aturan parts), `scripts/rules-diff.js`, `scripts/build-site.sh` (isi situs Pages/Firebase Hosting: allowlist `SITE_PATHS`, dicek `tests/site_build_test.js`).
 - `.github/workflows/tests.yml`: job `browser` + `rules` lulus → `deploy` ke GitHub Pages (~6–8 menit).
 - Versi: `APP_VERSION` (`js/version.js`) + `CACHE_NAME` (`service-worker.js`) naik bersama.
 - Fakta tebu harian: `data/agri-facts.json` (lihat CLAUDE.md).

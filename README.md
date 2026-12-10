@@ -95,6 +95,20 @@ Hosting (jaringan Google). GitHub Pages tetap jalan sampai domain dipindah.
 `scripts/build-site.sh` (file yang sama dengan yang di-publish ke GitHub
 Pages) secara otomatis sebelum deploy.
 
+Sejak fase 0 migrasi (Des 2026) `build-site.sh` memakai **allowlist**: hanya
+file yang dimuat browser yang terbit. Rules, README, CLAUDE.md, `docs/`,
+`tests/`, `scripts/` dan `functions/` (kecuali `functions/dailyCore.js`) tidak
+lagi tersaji di situs. File baru yang dibutuhkan app harus ditambahkan ke
+`SITE_PATHS` di script itu; `tests/site_build_test.js` gagal kalau ada yang
+terlewat. `firebase.json` juga mengirim header keamanan (nosniff,
+X-Frame-Options SAMEORIGIN, Referrer-Policy, HSTS).
+
+CORS bucket Storage (`storage-cors.json`) sudah memuat origin `web.app` dan
+`firebaseapp.com`, supaya foto, PDF dan e-book bisa dibuka saat uji di
+`web.app`. Berlaku setelah dijalankan sekali di Cloud Shell:
+`gsutil cors set storage-cors.json gs://ot-monitoring-tractor.firebasestorage.app`.
+Origin `github.io` dihapus setelah domain pindah.
+
 Deploy dari Cloud Shell, satu perintah per langkah:
 
 1. `cd ~/ot`
