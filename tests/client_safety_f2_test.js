@@ -162,23 +162,26 @@ const { launch, BASE_URL } = require('./_env');
         t('S14: every value reads back exactly (uncsvCell)', parsed.slice(1).map(r => uncsvCell(r[0])), PAY);
 
         // Real round trips through the app's own exporters and importers.
-        const exported = async fn => { blobs.length = 0; fn(); await tick(10); const bl = blobs[blobs.length - 1]; return bl ? (await bl.text()).replace(/^﻿/, '') : ''; };
+        // 2.52.0: exports are .xlsx. Safe means: every cell is a value, none a formula.
+        const exported = async fn => { blobs.length = 0; await fn(); const bl = blobs[blobs.length - 1]; return bl || null; };
+        const liveXlsx = async bl => { const X = await loadSheetJs(); const wb = X.read(await bl.arrayBuffer(), { type: 'array', cellFormula: true });
+            return wb.SheetNames.flatMap(n => Object.entries(wb.Sheets[n]).filter(([k, c]) => k[0] !== '!' && (c.f || (c.t !== 's' && c.t !== 'n')))).map(([k]) => k); };
         const NOTE1 = "Kirim;=HYPERLINK(CHAR(104));", NOTE2 = '- ganti; -2 unit\n+1 cadangan';
         // License stock
         globalLicenseStock = [{ id: 'L1', txnType: 'IN', licenseType: 'SF-RTK', qty: 2, date: '2026-11-01', note: NOTE1 },
                               { id: 'L2', txnType: 'IN', licenseType: 'SF-RTK', qty: 1, date: '2026-11-02', note: NOTE2 }];
-        const licCsv = await exported(exportLicenseStockCSV);
-        t('S14: license stock export is safe in ";" Excel', [licCsv.length > 0, liveCells(licCsv)], [true, []]);
+        const licX = await exported(exportLicenseStockCSV);
+        t('S14: license stock export has no formula cell', [!!licX, licX ? await liveXlsx(licX) : null], [true, []]);
         globalLicenseStock = [];
-        handleLicenseCSVImport(new File([licCsv], 'license_stock.csv', { type: 'text/csv' }));
+        handleLicenseCSVImport(new File([licX], 'license_stock.xlsx'));
         await until(() => globalLicenseStock.length >= 2);
         t('S14: license stock export → import gives the same notes', globalLicenseStock.map(r => r.note).sort(), [NOTE1, NOTE2].sort());
         // Implements
         globalImplements = [{ id: 'i1', profileName: 'Bajak;=1+1', brand: 'Deere', code: 'C-1', operation: 'a\n-b', equipmentType: '@Tillage' }];
-        const impCsv = await exported(exportImplementsCSV);
-        t('S14: implements export is safe in ";" Excel', [impCsv.length > 0, liveCells(impCsv)], [true, []]);
+        const impX = await exported(exportImplementsCSV);
+        t('S14: implements export has no formula cell', [!!impX, impX ? await liveXlsx(impX) : null], [true, []]);
         globalImplements = [];
-        handleImplementCSVImport(new File([impCsv], 'implements.csv', { type: 'text/csv' }));
+        handleImplementCSVImport(new File([impX], 'implements.xlsx'));
         await until(() => globalImplements.length >= 1);
         const imp = globalImplements[0] || {};
         t('S14: implements export → import gives the same values',
@@ -186,11 +189,11 @@ const { launch, BASE_URL } = require('./_env');
         // Units
         const unit = { id: 'u_rt', name: 'TR;=1', model: '6110B', sn: 'SNRT1', status: 'Good', display: 'Good', gps: 'Good', steering: 'Good', jdlink: 'Good',
             site: 'PT. GPA', remarks: 'Cek;=WEBSERVICE(A1);\n-ok' };
-        const unitCsv = await exported(() => exportCSV([unit]));
-        t('S14: units export is safe in ";" Excel', [unitCsv.length > 0, liveCells(unitCsv)], [true, []]);
+        const unitX = await exported(() => exportCSV([unit]));
+        t('S14: units export has no formula cell', [!!unitX, unitX ? await liveXlsx(unitX) : null], [true, []]);
         globalData = [];
         confirmAnswer = true;
-        handleEditCSVImport(new File([unitCsv], 'tractor_monitoring.csv', { type: 'text/csv' }));
+        handleEditCSVImport(new File([unitX], 'tractor_monitoring.xlsx'));
         await until(() => globalData.length >= 1);
         confirmAnswer = false;
         const u = globalData.find(x => x.sn === 'SNRT1') || {};
@@ -225,7 +228,7 @@ const { launch, BASE_URL } = require('./_env');
         }
         t('B10: the ZIP holds every Storage photo (Before and After)', zfiles.map(f => f.name).sort(),
             ['BD100T/2026-11-10_Mechanical_Camera AI_before.jpg', 'BD100T/2026-11-10_Mechanical_GPS_after.jpg',
-             'BD100T/2026-11-10_Mechanical_GPS_before.jpg', 'photo_list.csv']);
+             'BD100T/2026-11-10_Mechanical_GPS_before.jpg', 'Photo-List.xlsx']);
         t('B10: nothing reported missing', toasts.pop(), '3 photo(s) in 1 unit folder(s)');
         t('B10: asked for the bytes, without moving anything', asked.every(a => a[2] && a[2].inline === true && a[2].noMigrate === true) && asked.length === 3, true);
         // A photo held inline (old record, or still in this tab as data) is used as it is.

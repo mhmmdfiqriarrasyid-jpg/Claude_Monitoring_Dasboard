@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, getDocs, collection, query, where, orderBy, updateDoc, deleteDoc } = require('firebase/firestore');
+const { doc, setDoc, getDoc, getDocs, collection, query, where, orderBy, updateDoc, deleteDoc, serverTimestamp } = require('firebase/firestore');
 
 const T = [];
 async function check(name, p, expectOk) {
@@ -656,6 +656,22 @@ async function check(name, p, expectOk) {
     await check('Error log: kolom asing DITOLAK', setDoc(doc(as('nobody'), 'clientErrors', 'e4'), { ...ER, extra: 1 }), false);
     await check('Error log: bukan owner TIDAK bisa membaca', getDoc(doc(as('nobody'), 'clientErrors', 'e1')), false);
     await check('Error log: owner membaca dan menghapus', getDoc(doc(as('owner'), 'clientErrors', 'e1')), true);
+    // ---- 2.52.0: log export (hanya bisa ditambah) ----
+    const XL = () => ({ uid: 'writer', email: 'writer' + '@x.id', name: 'Writer', role: 'staff', area: 'Damage', file: 'OT_Damage.xlsx',
+        rows: 3, filtered: false, at: serverTimestamp(), clientAt: 1, version: 'v2.52.0' });
+    await check('Export log: akun aktif mencatat export-nya sendiri', setDoc(doc(W, 'exportLog', 'x1'), XL()), true);
+    await check('Export log: atas nama akun lain DITOLAK', setDoc(doc(W, 'exportLog', 'x2'), { ...XL(), uid: 'boss', email: 'boss' + '@x.id' }), false);
+    await check('Export log: email orang lain DITOLAK', setDoc(doc(W, 'exportLog', 'x3'), { ...XL(), email: 'boss' + '@x.id' }), false);
+    await check('Export log: waktu buatan sendiri (bukan jam server) DITOLAK', setDoc(doc(W, 'exportLog', 'x4'), { ...XL(), at: 5 }), false);
+    await check('Export log: kolom asing DITOLAK', setDoc(doc(W, 'exportLog', 'x5'), { ...XL(), extra: 1 }), false);
+    await check('Export log: akun tanpa profil aktif DITOLAK', setDoc(doc(as('ghost'), 'exportLog', 'x6'), { ...XL(), uid: 'ghost', email: 'ghost' + '@x.id' }), false);
+    await check('Export log: akun khl aktif tetap tercatat', setDoc(doc(N, 'exportLog', 'x7'), { ...XL(), uid: 'nobody', email: 'nobody' + '@x.id' }), true);
+    await check('Export log: pengekspor TIDAK bisa membaca', getDoc(doc(W, 'exportLog', 'x1')), false);
+    await check('Export log: pengekspor TIDAK bisa mengubah', setDoc(doc(W, 'exportLog', 'x1'), { rows: 0 }, { merge: true }), false);
+    await check('Export log: pengekspor TIDAK bisa menghapus', deleteDoc(doc(W, 'exportLog', 'x1')), false);
+    await check('Export log: owner membaca', getDocs(query(collection(O, 'exportLog'), orderBy('at', 'desc'))), true);
+    await check('Export log: owner pun TIDAK bisa mengubah', setDoc(doc(O, 'exportLog', 'x1'), { rows: 0 }, { merge: true }), false);
+    await check('Export log: owner pun TIDAK bisa menghapus', deleteDoc(doc(O, 'exportLog', 'x1')), false);
     const LV = { itemId: 'lc_9', uid: 'nobody', name: 'N', email: 'n@x.id', firstAt: 1, lastAt: 2, count: 1 };
     await check('Jejak belajar: mencatat bukaan sendiri', setDoc(doc(as('nobody'), 'learningViews', 'lc_9__nobody'), LV), true);
     await check('Jejak belajar: id harus materi__uid sendiri', setDoc(doc(as('nobody'), 'learningViews', 'lc_9__owner'), LV), false);

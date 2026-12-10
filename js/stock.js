@@ -266,7 +266,7 @@ function deleteStockItem(id) {
     );
 }
 
-function exportStockCSV() {
+async function exportStockCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredStock();
     if (rows.length === 0) { showToast('No transactions to export', 'warning'); return; }
@@ -275,15 +275,9 @@ function exportStockCSV() {
         i + 1, r.date || '', r.txnType === 'OUT' ? 'Out' : 'In',
         r.itemName || '', Number(r.qty) || 0, r.location || '', r.unitName || '', r.note || ''
     ]);
-    const csv = toCSV(headers, dataRows);
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `stok_gudang_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} transactions to CSV`, 'success');
+    const filtered = filtersActive(['stkFrom', 'stkTo', 'stkItemFilter', 'stkLocationFilter', 'stkTypeFilter', 'stkSearch']);
+    if (!await exportXlsx(otFileName('Warehouse-Stock', { filtered }), headers, dataRows, 'Stock', { area: 'Warehouse - Stock', filtered })) return;
+    showToast(`Exported ${rows.length} transactions to Excel`, 'success');
 }
 
 

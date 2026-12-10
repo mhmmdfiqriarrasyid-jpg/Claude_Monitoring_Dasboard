@@ -91,9 +91,9 @@ const { launch, BASE_URL } = require('./_env');
         t('profil unit kelompok lain: "di luar akses Anda"', toasts.pop(), 'This unit is outside your access (or no longer exists)');
         const bd = decisionGroups().find(g => g.key === 'breakdown');
         t('Kotak Keputusan: hanya breakdown alat berat', bd ? bd.items.map(i => i.text) : null, ['EX-h2']);
-        blobs.length = 0; exportEditCSV(); const csvU = blobs[0] ? await blobs[0].text() : '';
+        blobs.length = 0; await exportEditCSV(); const csvU = blobs[0] ? await (async b => { const rr = xlsxRowsOf(await loadSheetJs(), await b.arrayBuffer()); return toCSV(rr[0] || [], rr.slice(1)); })(blobs[0]) : '';
         t('CSV Unit Database hanya alat berat', [/SNHh1/.test(csvU), /SNTt1/.test(csvU)], [true, false]);
-        blobs.length = 0; navigateTo('damage'); exportDamageCSV(); const csvD = blobs[0] ? await blobs[0].text() : '';
+        blobs.length = 0; navigateTo('damage'); await exportDamageCSV(); const csvD = blobs[0] ? await (async b => { const rr = xlsxRowsOf(await loadSheetJs(), await b.arrayBuffer()); return toCSV(rr[0] || [], rr.slice(1)); })(blobs[0]) : '';
         t('CSV Damage hanya alat berat', [/EX-h1/.test(csvD), /TR-t1/.test(csvD)], [true, false]);
         t('pilihan kelompok di Damage disembunyikan, kelompok terkunci', [getComputedStyle(document.getElementById('damageGroupFilter')).display, damageGroup], ['none', 'heavy']);
         cloudHistory = [

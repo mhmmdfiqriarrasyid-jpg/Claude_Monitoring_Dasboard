@@ -1170,7 +1170,7 @@ function reviseWorkLog(id) {
     );
 }
 
-function exportWorkLogCSV() {
+async function exportWorkLogCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredWorkLogs();
     if (rows.length === 0) { showToast('No reports to export', 'warning'); return; }
@@ -1183,7 +1183,7 @@ function exportWorkLogCSV() {
         return [
             i + 1, w.date || '', companyOfRecord(w), memberNameOf(w), m ? (m.jobTitle || '') : '',
             w.start || '', w.end || '',
-            (workLogMinutes(w) / 60).toFixed(2),
+            Math.round(workLogMinutes(w) / 60 * 100) / 100,
             w.paddock || '',
             [...new Set(workLogJobs(w).map(j => j.jobType).filter(Boolean))].join(' | '),
             // "JAGF-1-A-001 Tillage: TR-01, TR-02 | …" — which unit did what where.
@@ -1198,15 +1198,9 @@ function exportWorkLogCSV() {
             w.place === 'office' ? 'Office' : 'Field'
         ];
     });
-    const csv = toCSV(headers, dataRows);
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `daily_report_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} report(s) to CSV`, 'success');
+    const filtered = filtersActive(['wlFrom', 'wlTo', 'wlMemberFilter', 'wlCompanyFilter', 'wlApprovalFilter', 'wlMineFilter', 'wlSearch']);
+    if (!await exportXlsx(otFileName('Team-Daily-Report', { filtered }), headers, dataRows, 'Daily Reports', { area: 'Team - Daily Report', filtered })) return;
+    showToast(`Exported ${rows.length} report(s) to Excel`, 'success');
 }
 
 // Work logs attached to one unit, newest first — used by the unit profile so

@@ -23,6 +23,8 @@ const CAPTURE = `(async () => {
     URL.createObjectURL = b => { blobs.push(b); return 'blob:x'; };
     URL.revokeObjectURL = () => {};
     const names = [];
+    // 2.52.0: exports are .xlsx; read back as the CSV text the golden recorded.
+    const xlsxText = async b => { const r = xlsxRowsOf(await loadSheetJs(), await b.arrayBuffer()); return toCSV(r[0] || [], r.slice(1)); };
     HTMLAnchorElement.prototype.click = function () { names.push(this.download || ''); };
     const toasts = [];
     window.showToast = (m, k) => { toasts.push(String(m) + '|' + (k || '')); };
@@ -93,8 +95,8 @@ const CAPTURE = `(async () => {
     out.countIssues = countIssues(globalData);
 
     blobs.length = 0; names.length = 0;
-    exportCSV(filteredData);
-    out.csvDashboard = blobs[0] ? await blobs[0].text() : null;
+    await exportCSV(filteredData);
+    out.csvDashboard = blobs[0] ? await xlsxText(blobs[0]) : null;
     out.csvDashboardName = names[0] || null;
 
     navigateTo('editUnits');
@@ -104,8 +106,8 @@ const CAPTURE = `(async () => {
     out['html:editBody'] = html('editBody');
     out['text:editUnitCount'] = text('editUnitCount');
     blobs.length = 0; names.length = 0;
-    exportEditCSV();
-    out.csvEdit = blobs[0] ? await blobs[0].text() : null;
+    await exportEditCSV();
+    out.csvEdit = blobs[0] ? await xlsxText(blobs[0]) : null;
     out.csvEditName = names[0] || null;
 
     // Impor CSV traktor: payload yang akan dibuat untuk baris baru.

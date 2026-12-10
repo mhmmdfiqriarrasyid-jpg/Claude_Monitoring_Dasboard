@@ -507,7 +507,11 @@ async function exportBastAllocated() {
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, info, 'Petunjuk');
         XLSX.utils.book_append_sheet(wb, ws, 'BAST');
-        XLSX.writeFile(wb, `BAST_Allocated_tanpa_BAST_${toISODate()}.xlsx`);
+        // 2.52.0: named like every other export, stamped with who exported it, and logged.
+        const rec = newExportRecord({ area: 'BAST - Pending', file: otFileName('BAST-Pending'), rows: list.length });
+        xlsxStampWorkbook(XLSX, wb, rec, new Set(['petunjuk', 'bast']));
+        XLSX.writeFile(wb, rec.file);
+        logExport(rec);
         showToast(`${list.length} allocated device(s) without BAST exported — complete the file, then import it`, 'success');
     } catch (err) {
         console.error('[bast] export failed:', err);

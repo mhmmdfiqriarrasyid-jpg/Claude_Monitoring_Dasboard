@@ -1076,7 +1076,7 @@ async function applyInspectionFindings(id) {
     }
 }
 
-function exportInspectionCSV() {
+async function exportInspectionCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredInspections();
     if (!rows.length) { showToast('No inspection reports to export', 'warning'); return; }
@@ -1093,14 +1093,9 @@ function exportInspectionCSV() {
             isSubmitted(r) ? addDaysISO(r.date, INSPECTION_INTERVAL_DAYS) : '',
             r.createdBy || '', APPROVAL_STATES[workLogApproval(r)].label, r.approvedBy || '', r.revisionNote || ''];
     });
-    const blob = new Blob(['﻿' + toCSV(headers, body)], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pengecekan_alat_berat_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} inspection reports to CSV`, 'success');
+    const filtered = filtersActive(['insApprovalFilter', 'insMineFilter', 'insReportSearch']);
+    if (!await exportXlsx(otFileName('Inspection', { filtered }), headers, body, 'Inspections', { area: 'Inspection', filtered })) return;
+    showToast(`Exported ${rows.length} inspection reports to Excel`, 'success');
 }
 
 // The chip under a heavy unit's name in Unit Database.

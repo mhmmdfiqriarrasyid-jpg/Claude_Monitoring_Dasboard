@@ -78,9 +78,9 @@ const { launch, BASE_URL } = require('./_env');
         // Ekspor CSV Units membawa kolom Implement Group
         let blobText = null;
         const origURL = URL.createObjectURL;
-        URL.createObjectURL = b => { b.text().then(x => { blobText = x; }); return 'blob:x'; };
+        let xb = null; URL.createObjectURL = b => { xb = b; return 'blob:x'; };
         const origClick = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {};
-        exportCSV(units); await tick(80);
+        await exportCSV(units); blobText = xb ? await (async b => { const rr = xlsxRowsOf(await loadSheetJs(), await b.arrayBuffer()); return toCSV(rr[0] || [], rr.slice(1)); })(xb) : null;
         URL.createObjectURL = origURL; HTMLAnchorElement.prototype.click = origClick;
         const lines = (blobText || '').replace(/^\\uFEFF/, '').split('\\n').map(l => l.replace(/"/g, ''));
         const head = lines[0].split(','), r1 = lines[1].split(',');

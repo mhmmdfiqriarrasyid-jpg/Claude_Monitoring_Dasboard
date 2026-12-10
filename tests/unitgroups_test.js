@@ -42,6 +42,8 @@ const UI_LABELS_EN = [
      '8 units across 2 sites — 1 unit is in breakdown, 3 running with component issues, and 2 licenses expiring in the next 30 days.'],
     ['"Site","Tahun Penerimaan","User Category"', '"Site","Year Received","User Category"'],
     ['YearReceived diperbarui|success', 'YearReceived updated|success'],
+    // 2.52.0: the export is an Excel file (its cells are compared as CSV text).
+    ['tractor_monitoring_2026-09-25.csv', 'OT_Units_Tractor_2026-09-25_0800.xlsx'],
     // Label bulan grafik tren kerusakan: lokal tanggal kini 'en-GB'
     // (masing-masing muncul tepat sekali di golden).
     ['Mei', 'May'], ['Agu', 'Aug'], ['Sep', 'Sept']
@@ -345,9 +347,9 @@ const SETUP = `(() => {
         URL.createObjectURL = bl => { window.__bl = bl; return 'blob:x'; };
         URL.revokeObjectURL = () => {};
         HTMLAnchorElement.prototype.click = function () { fname = this.download; };
-        exportEditCSV();
-        blobText = await window.__bl.text();
-        r.heavyCsvName = fname.replace(/_\\d{4}-\\d{2}-\\d{2}/, '');
+        await exportEditCSV();
+        blobText = await (async b => { const rr = xlsxRowsOf(await loadSheetJs(), await b.arrayBuffer()); return toCSV(rr[0] || [], rr.slice(1)); })(window.__bl);
+        r.heavyCsvName = fname.replace(/_\\d{4}-\\d{2}-\\d{2}_\\d{4}/, '');
         r.heavyCsvHasGroup = /Unit Group/.test(blobText.split('\\n')[0]) && /,"heavy",/.test(blobText);
         r.heavyCsvNoAttachment = !/"?Attachment"?,/.test(blobText.split('\\n')[0]);
         // Impor ulang berkas itu dari tab Pertanian: tetap alat berat.
@@ -485,7 +487,7 @@ const SETUP = `(() => {
         t('DC10: lisensi tidak pernah ditulis ke alat berat', R.licApply, false);
         t('DC10: alat berat tidak pernah memicu peringatan lisensi', R.alertHeavy, 0);
 
-        t('DC8: ekspor tab alat berat memakai nama berkasnya sendiri', R.heavyCsvName, 'alat_berat_monitoring.csv');
+        t('DC8: ekspor tab alat berat memakai nama berkasnya sendiri', R.heavyCsvName, 'OT_Units_Heavy.xlsx');
         t('DC8: ekspor alat berat membawa kolom Unit Group', R.heavyCsvHasGroup, true);
         t('ekspor alat berat tidak memakai label "Attachment"', R.heavyCsvNoAttachment, true);
         t('DC7/DC8: impor ulang dari tab Pertanian tetap alat berat', R.roundTripGroup, ['heavy']);

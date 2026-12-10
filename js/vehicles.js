@@ -782,7 +782,7 @@ function deleteFuelLog(id) {
     renderVehicleView();
 }
 
-function exportFuelCSV() {
+async function exportFuelCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredFuelRows().slice().reverse();
     if (!rows.length) { showToast('No fuel records to export', 'warning'); return; }
@@ -793,14 +793,9 @@ function exportFuelCSV() {
         x.km, x.distance != null ? x.distance : '', x.liters, x.kmPerL != null ? Math.round(x.kmPerL * 10) / 10 : '',
         x.flags.map(f => FUEL_FLAG_TEXT[f] || f).join('; '), x.rec.hasPhoto ? 'Yes' : '', x.rec.note || ''
     ]);
-    const blob = new Blob(['﻿' + toCSV(headers, body)], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fuel_log_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} fuel record(s) to CSV`, 'success');
+    const filtered = filtersActive(['fuelVehicleFilter', 'fuelMonthFilter']);
+    if (!await exportXlsx(otFileName('Warehouse-Fuel', { filtered }), headers, body, 'Fuel', { area: 'Warehouse - Fuel', filtered })) return;
+    showToast(`Exported ${rows.length} fuel record(s) to Excel`, 'success');
 }
 
 __otPartLoaded('vehicles');

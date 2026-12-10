@@ -1857,8 +1857,8 @@ function deleteSelectedDamages() {
     showToast(`${count} damage record(s) deleted`, 'success');
 }
 
-// ---- Export report (CSV, opens in Excel via UTF-8 BOM) ----
-function exportDamageCSV() {
+// ---- Export report (Excel .xlsx) ----
+async function exportDamageCSV() {
     if (!canCsv('export')) return;
     const rows = getFilteredDamages();
     if (rows.length === 0) { showToast('No damage data to export', 'warning'); return; }
@@ -1875,16 +1875,9 @@ function exportDamageCSV() {
             d.resolved ? `Done ${d.resolvedAt || ''}`.trim() : 'Open'
         ];
     });
-    const csv = [headers, ...dataRows].map(row =>
-        row.map(csvCell).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `damage_report_${toISODate()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} damage record(s) to CSV`, 'success');
+    const filtered = !!damageUnitFilter || filtersActive(['damageSearch', 'damageTypeFilter', 'damageRepairFilter']);
+    if (!await exportXlsx(otFileName('Damage', { filtered }), headers, dataRows, 'Damage', { area: 'Damage', filtered })) return;
+    showToast(`Exported ${rows.length} damage record(s) to Excel`, 'success');
 }
 
 // ---- Export photos (ZIP, one folder per unit nickname) ----
@@ -2004,13 +1997,19 @@ async function exportDamagePhotosZip() {
         showLoading(false);
     }
     if (!files.length) { showToast('The photos could not be loaded — check the connection and try again', 'error'); return; }
-    files.push({ name: 'photo_list.csv', data: new TextEncoder().encode('\uFEFF' + list.map(r => r.map(csvCell).join(',')).join('\n')) });
+    // The list is an Excel sheet; if the Excel library cannot load (weak signal), a CSV rather than no list.
+    const zipFiltered = !!damageUnitFilter || filtersActive(['damageSearch', 'damageTypeFilter', 'damageRepairFilter']);
+    const zipName = otFileName('Damage-Photos', { filtered: zipFiltered, ext: 'zip' });
+    const zipRec = newExportRecord({ area: 'Damage - Photos', file: zipName, rows: list.length - 1, filtered: zipFiltered });
+    try { files.push({ name: 'Photo-List.xlsx', data: await xlsxBytes([{ name: 'Photos', rows: list }], zipRec) }); }
+    catch (_) { files.push({ name: 'photo_list.csv', data: new TextEncoder().encode('\uFEFF' + list.map(r => r.map(csvCell).join(',')).join('\n')) }); }
     const url = URL.createObjectURL(makeZip(files));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `damage_photos_${toISODate()}.zip`;
+    a.download = zipName;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+    logExport(zipRec);
     showToast(`${files.length - 1} photo(s) in ${folderOf.size} unit folder(s)` + (missing ? ` — ${missing} could not be loaded` : ''), missing ? 'warning' : 'success');
 }
 

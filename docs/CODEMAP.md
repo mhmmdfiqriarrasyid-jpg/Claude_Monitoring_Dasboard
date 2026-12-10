@@ -86,7 +86,8 @@ pindah ke `js/`, pindahkan barisnya dari tabel ini ke tabel §2.
   `devices`, `stockItems`, `vehicles`, `fuelLogs`, `bast` (+ `bastKeys`, `bastSeq`), `purchaseRequests`,
   `learningItems`, `learningFiles`, `learningViews`, `projects`, `otJobs`, `tickets`, `ticketStaff`,
   `teamMembers`, `shifts`, `workLogs`, `leaveRequests`, `inspectionPlans`, `inspections`, `agriFacts`,
-  `settings/agri`, `clientErrors`, `pushTokens`, `mailState`, `mailLog`.
+  `settings/agri`, `clientErrors`, `exportLog` (2.52.0, append-only: siapa mengekspor apa), `pushTokens`,
+  `mailState`, `mailLog`.
 - **Koleksi foto (tidak pernah di-subscribe, ambil per dokumen)**: `damagePhotos` (`<id>` = before,
   `<id>__after`), `workLogPhotos`, `inspectionPhotos`, `purchasePhotos`, `projectPhotos`,
   `ticketPhotos`, `warehousePhotos`, `fuelPhotos`. Isinya `sp:<path>` ke Storage (atau base64 inline

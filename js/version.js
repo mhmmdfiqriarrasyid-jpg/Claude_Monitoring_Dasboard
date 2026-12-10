@@ -1,6 +1,6 @@
 // The app's version, in one small file so that bumping it never touches
 // script.js. Bump it together with CACHE_NAME in service-worker.js.
-const APP_VERSION = 'v2.51.13';
+const APP_VERSION = 'v2.52.0';
 
 // script.js is split into parts (js/*.js, tag data-part="<name>" in
 // index.html). Each part calls __otPartLoaded('<name>') on its LAST line, so a

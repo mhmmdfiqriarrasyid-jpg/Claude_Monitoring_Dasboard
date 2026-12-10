@@ -420,7 +420,7 @@ function copyLastWeekShifts() {
     applyShiftChanges(differ, 'Copied from last week');
 }
 
-function exportShiftCSV() {
+async function exportShiftCSV() {
     if (!canCsv('export')) return;
     const members = activeMembers();
     if (members.length === 0) { showToast('No team members to export yet', 'warning'); return; }
@@ -436,15 +436,8 @@ function exportShiftCSV() {
             return s ? (SHIFT_LABEL[s] || s) : '';
         })
     ]));
-    const csv = toCSV(headers, rows);
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `shift_schedule_${dates[0]}_to_${dates[6]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported shift schedule for ${members.length} member(s) to CSV`, 'success');
+    if (!await exportXlsx(otFileName('Team-Shift', { period: `${dates[0]}_to_${dates[6]}` }), headers, rows, 'Shifts', { area: 'Team - Shift' })) return;
+    showToast(`Exported shift schedule for ${members.length} member(s) to Excel`, 'success');
 }
 
 __otPartLoaded('shifts');
