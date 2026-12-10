@@ -14,6 +14,7 @@ import {
     getDocs,
     onSnapshot,
     writeBatch,
+    increment,
     runTransaction,
     query,
     orderBy,
@@ -1372,8 +1373,16 @@ window.cloud = {
     },
 
     // ---- Error log (2.19.0) ----
+    // 2.52.1: each entry also moves this account's counter for the day
+    // (errorQuota/{uid}_{day}) in the same batch; the rules allow 50 a day.
+    // Over that the batch is refused, and the entry is dropped.
     async logClientError(rec) {
-        await setDoc(doc(collection(db, 'clientErrors')), rec);
+        const day = Math.floor(Date.now() / 86400000);
+        const ref = doc(collection(db, 'clientErrors'));
+        const batch = writeBatch(db);
+        batch.set(ref, { ...rec, day });
+        batch.set(doc(db, 'errorQuota', `${rec.uid}_${day}`), { count: increment(1), last: ref.id, day }, { merge: true });
+        await batch.commit();
     },
     async listClientErrors(n) {
         const snap = await getDocs(query(collection(db, 'clientErrors'), orderBy('at', 'desc'), limit(n || 200)));

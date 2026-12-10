@@ -644,6 +644,14 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   pertama saat dibuka. Pilihan **Work place: Field / Office** (`place`): Office
   = deskripsi + minimal 1 foto, tanpa paddock. Tabel menandai Office; CSV
   menambah kolom *Work Place*. **Perlu publish ulang `firestore.rules`.**
+  **2.52.1 — batas Error log dan pendaftar lama**: `clientErrors` hanya dari akun yang
+  punya profil (pending/aktif), semua kolom berbatas panjang, e-mail = akun sendiri, dan
+  maks. **50 entri per akun per hari** lewat penghitung `errorQuota/{uid}_{hari}` yang ditulis
+  dalam batch yang sama (`logClientError`). Housekeeping 03:00: error lama dihapus sampai
+  5000/malam, penghitung lama dihapus, dan **pendaftar yang 30 hari tidak di-approve/reject
+  dihapus** (profil + akun sign-in; dicatat di `mailLog` kind `pendingExpired`). Pendaftaran
+  sendiri tetap terbuka; Firebase Auth membatasi 100 akun baru/jam per IP.
+  **Perlu deploy `firestore.rules` dan Cloud Functions.**
   **2.51.2 — status Cloud jujur**: bila daftar unit dari Firestore terputus, titik status tidak
   lagi tetap hijau. Gangguan sementara (jaringan/server) → "Cloud offline — reconnecting",
   menyambung ulang sendiri (10 s, 30 s, 60 s…). Ditolak server (rules/akses) → titik merah

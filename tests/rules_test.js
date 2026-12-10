@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, getDocs, collection, query, where, orderBy, updateDoc, deleteDoc, serverTimestamp } = require('firebase/firestore');
+const { doc, setDoc, getDoc, getDocs, collection, query, where, orderBy, updateDoc, deleteDoc, serverTimestamp, writeBatch, increment } = require('firebase/firestore');
 
 const T = [];
 async function check(name, p, expectOk) {
@@ -649,13 +649,41 @@ async function check(name, p, expectOk) {
     await check('S13 mailLog: pembaca License Stock terbatas satu kelompok DITOLAK', getDoc(doc(as('licT'), 'mailLog', 'm2')), false);
     await check('S13 mailLog: owner query', getDocs(query(collection(as('owner'), 'mailLog'), orderBy('at', 'desc'))), true);
     // ---- 2.19.0: catatan error + jejak belajar ----
-    const ER = { message: 'x is not defined', stack: 'at y', kind: 'error', view: 'dashboard', version: 'v2.19.0', url: '/', ua: 'UA', uid: 'nobody', email: 'n@x.id', at: 1 };
-    await check('Error log: akun mana pun mencatat errornya sendiri', setDoc(doc(as('nobody'), 'clientErrors', 'e1'), ER), true);
-    await check('Error log: atas nama akun lain DITOLAK', setDoc(doc(as('nobody'), 'clientErrors', 'e2'), { ...ER, uid: 'owner' }), false);
-    await check('Error log: pesan terlalu panjang DITOLAK', setDoc(doc(as('nobody'), 'clientErrors', 'e3'), { ...ER, message: 'x'.repeat(501) }), false);
-    await check('Error log: kolom asing DITOLAK', setDoc(doc(as('nobody'), 'clientErrors', 'e4'), { ...ER, extra: 1 }), false);
+    // 2.52.1: entri + penghitung harian dalam satu batch, seperti logClientError di firebase-init.js.
+    const DAY = Math.floor(Date.now() / 86400000);
+    const ER = { message: 'x is not defined', stack: 'at y', kind: 'error', view: 'dashboard', version: 'v2.19.0', url: '/', ua: 'UA', uid: 'nobody', email: 'nobody@x.id', at: 1, day: DAY };
+    const ERP = { ...ER, uid: 'pend', email: 'pend@x.id' };
+    const logErr = (fs, id, rec, q) => {
+        const b = writeBatch(fs), r = rec || ER;
+        b.set(doc(fs, 'clientErrors', id), r);
+        b.set(doc(fs, 'errorQuota', (q && q.qid) || `${r.uid}_${r.day}`), { count: increment(1), last: (q && q.last) || id, day: r.day }, { merge: true });
+        return b.commit();
+    };
+    await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'users', 'pend'), { uid: 'pend', email: 'pend@x.id', role: 'viewer', status: 'pending' }));
+    await check('Error log: akun mana pun mencatat errornya sendiri', logErr(as('nobody'), 'e1'), true);
+    await check('Error log: akun pending juga boleh (log masuk macet)', logErr(as('pend'), 'ep1', ERP), true);
+    await check('Error log: akun tanpa profil DITOLAK', logErr(as('ghost'), 'eg1', { ...ER, uid: 'ghost', email: 'ghost@x.id' }), false);
+    await check('Error log: tanpa penghitung (setDoc langsung) DITOLAK', setDoc(doc(as('nobody'), 'clientErrors', 'e0'), ER), false);
+    await check('Error log: atas nama akun lain DITOLAK', logErr(as('nobody'), 'e2', { ...ER, uid: 'owner' }, { qid: `nobody_${DAY}` }), false);
+    await check('Error log: e-mail akun lain DITOLAK', logErr(as('nobody'), 'e2b', { ...ER, email: 'owner@x.id' }), false);
+    await check('Error log: pesan terlalu panjang DITOLAK', logErr(as('nobody'), 'e3', { ...ER, message: 'x'.repeat(501) }), false);
+    await check('Error log: kolom view raksasa DITOLAK', logErr(as('nobody'), 'e3b', { ...ER, view: 'x'.repeat(5000) }), false);
+    await check('Error log: kolom asing DITOLAK', logErr(as('nobody'), 'e4', { ...ER, extra: 1 }), false);
+    await check('Error log: hari jauh di masa lalu DITOLAK', logErr(as('nobody'), 'e5', { ...ER, day: DAY - 5 }), false);
+    await check('Error log: hari kemarin (jam HP meleset / antre offline) diterima', logErr(as('nobody'), 'e6', { ...ER, day: DAY - 1 }), true);
+    await check('Error log: penghitung menunjuk entri lain DITOLAK', logErr(as('nobody'), 'e7', ER, { last: 'e1' }), false);
+    await check('Penghitung: ditulis sendiri tanpa entri DITOLAK', setDoc(doc(as('nobody'), 'errorQuota', `nobody_${DAY}`), { count: 1, last: 'zz', day: DAY }), false);
+    await check('Penghitung: diturunkan ke 0 DITOLAK', updateDoc(doc(as('nobody'), 'errorQuota', `nobody_${DAY}`), { count: 0 }), false);
+    await check('Penghitung: milik akun lain DITOLAK', logErr(as('nobody'), 'e8', ER, { qid: `owner_${DAY}` }), false);
+    // Batas harian 50 per akun: 'nobody' sudah punya 1 hari ini (e1).
+    let filled = true;
+    for (let i = 2; i <= 50; i++) { try { await logErr(as('nobody'), `ef${i}`); } catch (e) { filled = false; } }
+    T.push({ name: 'Error log: sampai 50 entri sehari diterima', pass: filled });
+    await check('Error log: entri ke-51 di hari yang sama DITOLAK', logErr(as('nobody'), 'ef51'), false);
+    await check('Error log: akun lain tetap bisa mencatat (batas per akun)', logErr(as('pend'), 'ep2', ERP), true);
     await check('Error log: bukan owner TIDAK bisa membaca', getDoc(doc(as('nobody'), 'clientErrors', 'e1')), false);
     await check('Error log: owner membaca dan menghapus', getDoc(doc(as('owner'), 'clientErrors', 'e1')), true);
+    await check('Penghitung: bukan owner TIDAK bisa membaca', getDoc(doc(as('nobody'), 'errorQuota', `nobody_${DAY}`)), false);
     // ---- 2.52.0: log export (hanya bisa ditambah) ----
     const XL = () => ({ uid: 'writer', email: 'writer' + '@x.id', name: 'Writer', role: 'staff', area: 'Damage', file: 'OT_Damage.xlsx',
         rows: 3, filtered: false, at: serverTimestamp(), clientAt: 1, version: 'v2.52.0' });
