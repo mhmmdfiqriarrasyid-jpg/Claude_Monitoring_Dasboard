@@ -51,6 +51,14 @@ Keep in the main session (or `reviewer`): anything touching firestore.rules / st
 and data paths, money or access. Never let a cheap agent edit those. A cheap agent's finding that
 leads to a change is checked before acting on it.
 
+## Skills in `.claude/skills/`
+- Project workflows: `ot-rules-deploy`, `ot-release`, `ot-pr-merge-order`. Keep them in step when
+  the workflow they describe changes.
+- Vendored (instructions only, no scripts): `firebase-security-rules-auditor`,
+  `systematic-debugging`, `verification-before-completion`, `differential-review`. Source, commit,
+  licence and local changes are in each folder's `UPSTREAM.md`. Read a new external skill in full
+  before adding it; never add one that runs scripts or hooks without the owner's OK.
+
 ## Cloud Functions
 - Code in `functions/`; the owner deploys from Cloud Shell (`functions/README.md`).
 
