@@ -1,5 +1,12 @@
 # Working notes for Claude — OT Dashboard
 
+## Code map — read first
+- `docs/CODEMAP.md` maps every feature to its file, what still lives in script.js, Firestore
+  collections, Storage paths and localStorage keys. Open the file it names instead of searching.
+- Update it in the same commit whenever a file or part is added, moved or removed, or a collection,
+  Storage path or localStorage key is added. `tests/split_test.js` fails if a script in index.html
+  is missing from it.
+
 ## Talking with the owner
 - The owner writes Indonesian; answer in Indonesian. The app's UI text stays English.
 - **Commands for the owner (Cloud Shell, terminal, Console steps): one command per code block,
