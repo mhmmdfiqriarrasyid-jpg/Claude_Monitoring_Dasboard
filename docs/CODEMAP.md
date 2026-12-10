@@ -1,7 +1,7 @@
 # Peta kode — OT Dashboard
 
 Untuk menemukan file yang tepat **tanpa menjelajah ulang**. Baca ini dulu sebelum mengubah kode.
-Nomor baris di script.js hanya perkiraan (per 2.51.11) dan bergeser; cari judul bagiannya
+Nomor baris di script.js hanya perkiraan (per 2.51.13) dan bergeser; cari judul bagiannya
 (`// ---- Judul ----` atau blok `// ====`) dengan grep.
 
 **Wajib diperbarui** setiap ada file/modul baru, file dipindah/dihapus, potongan script.js pindah ke
@@ -16,9 +16,10 @@ kalau ada script di `index.html` yang tidak disebut di sini.
 2. `js/version.js` — `APP_VERSION` + penanda bagian termuat (`__otPartLoaded`)
 3. `script.js` — inti
 4. `js/*.js` (classic script, `data-part`, satu scope global) dalam urutan:
-   team, shifts, team-members, work-logs, report-calendar, leave, warehouse, learning, purchase,
-   devices, vehicles, stock, decisions, recap, inspections, data-quality, master-lists, datacheck,
-   paddocks, license-plan, offline-queue, **boot** (harus terakhir dari parts)
+   units-edit, implements, damage-log, damage-photos, unit-profile, license-stock, team, shifts,
+   team-members, work-logs, report-calendar, leave, warehouse, learning, purchase, devices, vehicles,
+   stock, decisions, recap, inspections, data-quality, master-lists, datacheck, paddocks,
+   license-plan, offline-queue, **boot** (harus terakhir dari parts)
 5. `projects.js`, `tickets.js`, `bast.js`, `functions/dailyCore.js`, `weeklyreport.js`,
    `calendar.js`, `models3d.js`, `tables.js`
 6. `firebase-init.js` (`type="module"`, paling akhir) → mengisi `window.cloud`
@@ -31,12 +32,12 @@ Lainnya: `models3d-viewer.js` (di-`import()` oleh models3d.js), `models3d-frame.
 
 | Fitur / halaman (`data-view`) | File utama | Catatan |
 |---|---|---|
-| Dashboard (`dashboard`): KPI, chart, alert lisensi, sugarcane knowledge, statistik kerusakan | script.js "DASHBOARD RENDERING" (~4750–6190) | fakta tebu: `data/agri-facts.json` + koleksi `agriFacts` |
-| Fleet units (`editUnits`): tabel unit, inline edit, bulk edit, import CSV, column views | script.js "EDIT UNITS PAGE" (~6356–8540) | grup unit (Pertanian/Alat Berat): "UNIT GROUPS" (~426) |
-| Profil unit + cari unit global | script.js "UNIT PROFILE" (~9780) | |
-| Implements (`implements`) | script.js "IMPLEMENTS" (~8542–9370) | |
-| Kerusakan / damage (`damage`) + foto before/after | script.js "DAMAGE LOG" (~9374), "DAMAGE PHOTOS" (~9481), ekspor ZIP (~11668) | |
-| Stok lisensi (`licenseStock`) | script.js "LICENSE STOCK" (~11873–13245) | rencana beli: `js/license-plan.js` |
+| Dashboard (`dashboard`): KPI, chart, alert lisensi, sugarcane knowledge, statistik kerusakan | script.js "DASHBOARD RENDERING" (~4753–6190) | fakta tebu: `data/agri-facts.json` + koleksi `agriFacts` |
+| Fleet units (`editUnits`): tabel unit, inline edit, bulk edit, import CSV, column views | `js/units-edit.js` | grup unit (Pertanian/Alat Berat): script.js "UNIT GROUPS" (~428) |
+| Profil unit + cari unit global | `js/unit-profile.js` | |
+| Implements (`implements`) | `js/implements.js` | |
+| Kerusakan / damage (`damage`) + foto before/after | `js/damage-log.js`, `js/damage-photos.js` (termasuk ekspor ZIP) | |
+| Stok lisensi (`licenseStock`) | `js/license-stock.js` | rencana beli: `js/license-plan.js` |
 | Tim (`team`): anggota, shift, log kerja harian, kalender laporan, izin/sakit | `js/team.js`, `js/team-members.js`, `js/shifts.js`, `js/work-logs.js`, `js/report-calendar.js`, `js/leave.js` | |
 | Daily Report (input = work logs; tampilan harian) | `js/work-logs.js` (input), `weeklyreport.js` (`renderDailyReportView`), `functions/dailyCore.js` (angka & slide, dipakai browser **dan** server) | kirim email: `functions/dailySend.js`, `dailyDeck.js` |
 | Weekly Report (`weeklyReport`) | `weeklyreport.js` | Sabtu–Jumat; versi tim & manajemen |
@@ -50,7 +51,7 @@ Lainnya: `models3d-viewer.js` (di-`import()` oleh models3d.js), `models3d-frame.
 | Tickets (`tickets`) | `tickets.js` | notifikasi: `functions/ticketNotices.js` |
 | Kalender (`calendar`) | `calendar.js` | tidak menyimpan apa pun, hanya membaca |
 | 3D Models | `models3d.js`, `models3d-viewer.js` (three.js di `vendor/three`) | |
-| Users & roles (`users`) | script.js "USER MANAGEMENT" (~15600), "PER-USER ACCESS" (~15287) | |
+| Users & roles (`users`) | script.js "USER MANAGEMENT" (~8710), "PER-USER ACCESS" (~8397) | |
 | Master lists (Site/Brand/Company), paddock | `js/master-lists.js`, `js/paddocks.js` | |
 | Tabel panjang tanpa scroll ganda | `tables.js` | |
 
@@ -59,22 +60,22 @@ Lainnya: `models3d-viewer.js` (di-`import()` oleh models3d.js), `models3d-frame.
 | Bagian | Perkiraan baris |
 |---|---|
 | State global, kunci localStorage, error log | 1–425 |
-| Init, form guard, tombol Back Android, menu ponsel, install PWA | 795–1950 |
-| Navigasi (`navigateTo`), sidebar | ~1955 |
-| LOCAL STORAGE, INDEXEDDB attachment | ~2260, ~2322 |
-| OFFLINE-SAFE WRITES (`cloudWrite`) | ~2790 |
-| AUDIT LOG, PHANTOM HISTORY | ~3021, ~3374 |
-| BACKUP & RESTORE (`BACKUP_PARTS` = daftar koleksi yang dibackup) | ~3598 |
-| Change alert, downtime, data processing | ~4337–4750 |
-| Filter, export, chart utils | ~6191–6355 |
-| CLOUD SYNC (subscribe semua koleksi) | ~13248 |
-| User categories, damage components | ~13548, ~13728 |
-| AUTH & role gating, satu sesi per akun, sesi harian | ~14192–15285 |
-| CLOUD-READY HOOK | ~16474 |
+| Init, form guard, tombol Back Android, menu ponsel, install PWA | 795–1955 |
+| Navigasi (`navigateTo`), sidebar | ~1956 |
+| LOCAL STORAGE, INDEXEDDB attachment | ~2262, ~2323 |
+| OFFLINE-SAFE WRITES (`cloudWrite`) | ~2791 |
+| AUDIT LOG, PHANTOM HISTORY | ~3023, ~3376 |
+| BACKUP & RESTORE (`BACKUP_PARTS` = daftar koleksi yang dibackup) | ~3600 |
+| Change alert, downtime, data processing | ~4339–4752 |
+| Filter, export, chart utils | ~6193–6357 |
+| CLOUD SYNC (subscribe semua koleksi) | ~6358 |
+| User categories, damage components | ~6658, ~6838 |
+| AUTH & role gating, satu sesi per akun, sesi harian | ~7302–8396 |
+| CLOUD-READY HOOK | ~9584 |
 
-Rencana pemecahan berikutnya (Fase 5: Units/Implements/Damage/Profile/License stock; Fase 6 auth/roles)
-belum jalan per 2026-12-08. Setelah sebuah bagian pindah ke `js/`, pindahkan barisnya dari tabel ini ke
-tabel §2.
+Fase 5 (Units/Implements/Damage/Profile/License stock) sudah pindah ke `js/` di 2.51.12 (PR 17).
+Fase 6 (auth/roles) sengaja tidak dijalankan kecuali Rasyid memutuskan lain. Setelah sebuah bagian
+pindah ke `js/`, pindahkan barisnya dari tabel ini ke tabel §2.
 
 ## 4. Firebase
 
