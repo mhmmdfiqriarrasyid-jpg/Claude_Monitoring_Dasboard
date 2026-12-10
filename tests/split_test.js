@@ -28,6 +28,10 @@ const { analyse, classicScripts } = require('../scripts/split-check');
     const core = [...(sw.match(/const CORE = \[([\s\S]*?)\];/) || ['', ''])[1].matchAll(/'\.\/([^']*)'/g)].map(m => m[1]);
     const nf = [...(sw.match(/const NETWORK_FIRST_PATHS = \[([^\]]*)\]/) || ['', ''])[1].matchAll(/'([^']*)'/g)].map(m => m[1]);
     const all = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]).filter(s => !/^https?:/.test(s));
+    // docs/CODEMAP.md is the map Claude reads first: every app script must be on it.
+    const codemap = fs.readFileSync(path.join(root, 'docs', 'CODEMAP.md'), 'utf8');
+    t('docs/CODEMAP.md menyebut setiap script di index.html',
+        all.filter(s => !s.startsWith('vendor/') && !codemap.includes(s.replace(/^js\//, '').replace(/\.js$/, ''))), []);
     t('setiap script di index.html ada di CORE service worker', all.filter(s => !core.includes(s)), []);
     t('setiap script aplikasi (bukan vendor) ada di NETWORK_FIRST_PATHS', all.filter(s => !s.startsWith('vendor/') && !nf.includes(s)), []);
 

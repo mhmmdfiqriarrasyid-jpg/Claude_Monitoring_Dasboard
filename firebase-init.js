@@ -654,7 +654,9 @@ async function _deletePhotoDoc(col, docId, field) {
 // does not depend on it: every Firestore/Storage rule requires a signed-in,
 // active account. To turn it back on, put the key back
 // ('6LdyDwsuAAAAABX7mliizaCC7z99eHVXRFzfxFpx'), re-add its modulepreload in
-// index.html, and only then enforce in the console.
+// index.html, re-add https://www.google.com (script-src, connect-src,
+// frame-src) and https://recaptcha.google.com (frame-src) to its CSP
+// (removed in 2.51.13), and only then enforce in the console.
 const APP_CHECK_SITE_KEY = '';
 if (APP_CHECK_SITE_KEY) {
     try {

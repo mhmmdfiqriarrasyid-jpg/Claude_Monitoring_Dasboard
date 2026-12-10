@@ -1,5 +1,12 @@
 # Working notes for Claude — OT Dashboard
 
+## Code map — read first
+- `docs/CODEMAP.md` maps every feature to its file, what still lives in script.js, Firestore
+  collections, Storage paths and localStorage keys. Open the file it names instead of searching.
+- Update it in the same commit whenever a file or part is added, moved or removed, or a collection,
+  Storage path or localStorage key is added. `tests/split_test.js` fails if a script in index.html
+  is missing from it.
+
 ## Talking with the owner
 - The owner writes Indonesian; answer in Indonesian. The app's UI text stays English.
 - **Commands for the owner (Cloud Shell, terminal, Console steps): one command per code block,
@@ -43,6 +50,14 @@ main session when it fits:
 Keep in the main session (or `reviewer`): anything touching firestore.rules / storage.rules, photo
 and data paths, money or access. Never let a cheap agent edit those. A cheap agent's finding that
 leads to a change is checked before acting on it.
+
+## Skills in `.claude/skills/`
+- Project workflows: `ot-rules-deploy`, `ot-release`, `ot-pr-merge-order`. Keep them in step when
+  the workflow they describe changes.
+- Vendored (instructions only, no scripts): `firebase-security-rules-auditor`,
+  `systematic-debugging`, `verification-before-completion`, `differential-review`. Source, commit,
+  licence and local changes are in each folder's `UPSTREAM.md`. Read a new external skill in full
+  before adding it; never add one that runs scripts or hooks without the owner's OK.
 
 ## Cloud Functions
 - Code in `functions/`; the owner deploys from Cloud Shell (`functions/README.md`).
