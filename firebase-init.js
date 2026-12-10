@@ -727,10 +727,9 @@ const auth = getAuth(app);
 // 2.29.5: photos left on this device go up once someone is signed in.
 onAuthStateChanged(auth, u => { if (u) setTimeout(() => _flushPhotoOutbox(), 5000); });
 
-// Owner allowlist — any account that signs up with one of these emails is
-// auto-promoted to role=owner with status=active. Other emails start as
+// Owner allowlist — an account with one of these Firebase Auth UIDs is
+// auto-promoted to role=owner with status=active. Every other account starts as
 // role=viewer with status=pending and must be approved by an owner.
-const OWNER_EMAILS = ['mhmmdfiqriarrasyid@gmail.com'];
 // The owner is pinned by Firebase Auth UID — an e-mail address can be
 // registered by anyone if the original account is ever deleted or renamed; a
 // UID cannot be claimed. Must match isOwnerAccount() in firestore.rules.
@@ -816,7 +815,6 @@ window.cloud = {
     transport,
     // Back to Firestore's default connection on this device (from the next open on).
     useNormalTransport() { try { localStorage.removeItem(LONG_POLL_KEY); } catch (_) {} },
-    OWNER_EMAILS,
 
     // ---- Units ----
     async saveUnit(unit) {
@@ -956,9 +954,6 @@ window.cloud = {
     // ---- Auth ----
     isOwnerAccount(user) {
         return !!user && OWNER_UIDS.includes(user.uid);
-    },
-    isOwnerEmail(email) {
-        return OWNER_EMAILS.includes((email || '').toLowerCase());
     },
     onAuthChange(callback) {
         return onAuthStateChanged(auth, callback);
