@@ -213,7 +213,7 @@ function loadSheetJs() {
             const s = document.createElement('script');
             const fail = msg => { clearTimeout(slow); clearTimeout(t); _xlsxLoading = null; s.remove(); reject(Object.assign(new Error(msg), { code: 'xlsx/load' })); };
             const t = setTimeout(() => fail('Weak connection — the Excel reader did not load. Try again.'), 30000);
-            s.src = 'vendor/xlsx.full.min.js';   // xlsx@0.18.5, self-hosted (vendor/README.md)
+            s.src = 'vendor/xlsx.full.min.js';   // xlsx@0.20.3, self-hosted (vendor/README.md)
             s.onload = () => { clearTimeout(slow); clearTimeout(t); window.XLSX ? resolve(window.XLSX) : fail('The Excel reader is damaged — reload the page.'); };
             s.onerror = () => fail('No connection — the Excel reader did not load. Try again.');
             document.head.appendChild(s);
