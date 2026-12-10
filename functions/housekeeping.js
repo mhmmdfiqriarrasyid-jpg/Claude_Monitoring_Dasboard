@@ -46,6 +46,7 @@ async function housekeepingRun(db, bucket, now, auth) {
     const old = await db.collection('history').where('timestamp', '<', now.getTime() - HISTORY_KEEP_MS)
         .orderBy('timestamp').limit(2000).get();
     let archived = 0;
+    const skipped = [];
     if (!old.empty) {
         const byMonth = new Map();
         old.docs.forEach(d => {
@@ -56,8 +57,22 @@ async function housekeepingRun(db, bucket, now, auth) {
         });
         for (const [ym, rows] of byMonth) {
             const file = bucket.file(`archives/history/${ym}.json`);
+            // 2.52.1: a month file that exists but cannot be read (a Storage
+            // hiccup, a timeout, a damaged file) used to count as empty: it was
+            // then overwritten with tonight's rows only, and what it held was
+            // lost. Now only a missing file starts empty; any other failure
+            // leaves that month alone (no save, no delete) for the next night.
             let have = [];
-            try { const [exists] = await file.exists(); if (exists) have = JSON.parse((await file.download())[0].toString('utf8')); } catch (_) { have = []; }
+            try {
+                const [exists] = await file.exists();
+                if (exists) {
+                    have = JSON.parse((await file.download())[0].toString('utf8'));
+                    if (!Array.isArray(have)) throw new Error('not a list');
+                }
+            } catch (err) {
+                skipped.push(ym);
+                continue;
+            }
             const ids = new Set(have.map(r => r.id));
             const all = have.concat(rows.filter(r => !ids.has(r.id))).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
             await file.save(JSON.stringify(all), { contentType: 'application/json', resumable: false });
@@ -70,7 +85,8 @@ async function housekeepingRun(db, bucket, now, auth) {
             archived += rows.length;
         }
     }
-    return { sent: false, reason: `errors -${errGone}, history archived ${archived}, pending removed ${pendingGone.length}` };
+    return { sent: false, reason: `errors -${errGone}, history archived ${archived}, pending removed ${pendingGone.length}`
+        + (skipped.length ? `, archive unreadable (left for next run): ${skipped.join(' ')}` : '') };
 }
 
 

@@ -947,6 +947,9 @@ service cloud.firestore {
         && request.resource.data.get('view', '') is string && request.resource.data.get('view', '').size() <= 60
         && request.resource.data.get('version', '') is string && request.resource.data.get('version', '').size() <= 20
         && request.resource.data.get('at', 0) is int
+        // Not from the future (a day of clock skew allowed): a far-future 'at'
+        // would sit on top of the owner's list and never age out.
+        && request.resource.data.get('at', 0) <= request.time.toMillis() + 86400000
         && errDayOk(request.resource.data.get('day', null))
         // The counter moves by one in the same batch, and names this entry.
         && getAfter(errQuotaPath(request.resource.data.day)).data.get('last', '') == id;

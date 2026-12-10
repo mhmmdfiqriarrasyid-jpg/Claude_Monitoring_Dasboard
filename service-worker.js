@@ -5,7 +5,7 @@
    in the background and takes over; the page then reloads itself
    (handleControllerChange in script.js). */
 
-const CACHE_NAME = 'tractor-monitor-2.52.0';
+const CACHE_NAME = 'tractor-monitor-2.52.1';
 
 // Same-origin core files — always revalidated from network first so a new
 // deploy is picked up on the next reload (falls back to cache when offline).

@@ -668,6 +668,7 @@ async function check(name, p, expectOk) {
     await check('Error log: e-mail akun lain DITOLAK', logErr(as('nobody'), 'e2b', { ...ER, email: 'owner@x.id' }), false);
     await check('Error log: pesan terlalu panjang DITOLAK', logErr(as('nobody'), 'e3', { ...ER, message: 'x'.repeat(501) }), false);
     await check('Error log: kolom view raksasa DITOLAK', logErr(as('nobody'), 'e3b', { ...ER, view: 'x'.repeat(5000) }), false);
+    await check('Error log: waktu jauh di masa depan DITOLAK', logErr(as('nobody'), 'e3c', { ...ER, at: Date.now() + 3 * 86400000 }), false);
     await check('Error log: kolom asing DITOLAK', logErr(as('nobody'), 'e4', { ...ER, extra: 1 }), false);
     await check('Error log: hari jauh di masa lalu DITOLAK', logErr(as('nobody'), 'e5', { ...ER, day: DAY - 5 }), false);
     await check('Error log: hari kemarin (jam HP meleset / antre offline) diterima', logErr(as('nobody'), 'e6', { ...ER, day: DAY - 1 }), true);
