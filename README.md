@@ -123,7 +123,15 @@ CORS bucket Storage (`storage-cors.json`) sudah memuat origin `web.app` dan
 `gsutil cors set storage-cors.json gs://ot-monitoring-tractor.firebasestorage.app`.
 Origin `github.io` dihapus setelah domain pindah.
 
-Deploy dari Cloud Shell, satu perintah per langkah:
+Sejak fase 0b, job `deploy-firebase` di `.github/workflows/tests.yml` men-deploy
+rilis yang sama ke Firebase Hosting, otomatis setelah tes lulus, dengan aturan
+rilis sekali sehari yang sama seperti GitHub Pages. Kuncinya adalah GitHub secret
+`FIREBASE_SERVICE_ACCOUNT_OT_MONITORING_TRACTOR`, dibuat oleh
+`firebase init hosting:github` di Cloud Shell. Kalau job ini gagal, rilis GitHub
+Pages tetap jalan. Push ke branch selain branch kerja tidak lagi menjalankan tes
+sendiri; tes jalan lewat pull request-nya.
+
+Deploy manual dari Cloud Shell (cadangan), satu perintah per langkah:
 
 1. `cd ~/ot`
 2. `git pull`

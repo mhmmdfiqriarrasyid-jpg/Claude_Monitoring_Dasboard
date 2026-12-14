@@ -1,4 +1,5 @@
-# Runs the whole test suite on every push and pull request, so a change that
+# Runs the whole test suite on every pull request and every push to the
+# working branch, so a change that
 # breaks something is caught on GitHub before anyone opens the dashboard.
 # A push to the working branch is published to GitHub Pages only after both
 # test jobs pass (job `deploy`). This needs Settings -> Pages -> Source set to
@@ -15,7 +16,11 @@
 name: Tests
 
 on:
+  # Pushes run only on the working branch. Other branches are tested through
+  # their pull request, so one push no longer runs the whole suite twice
+  # (push + pull_request), which halves the Actions minutes a PR costs.
   push:
+    branches: [claude/build-monitoring-dashboard-uok4y]
   pull_request:
   # Daily release run, 06:30 WIT. GitHub runs schedules from the DEFAULT
   # branch's copy of this file only, so this fires once the working branch is
@@ -150,3 +155,31 @@ jobs:
           path: _site
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  deploy-firebase:
+    # Migration phase 0b: the same release also goes to Firebase Hosting
+    # (ot-monitoring-tractor.web.app, later ot.techorchestrator.cloud). Its own
+    # job, so a Firebase problem never holds back the GitHub Pages release.
+    # Same gate as Pages: at most once a day, publish_now for urgent fixes.
+    # The key is the GitHub secret made by `firebase init hosting:github`.
+    name: Publish to Firebase Hosting
+    needs: [release-gate]
+    if: needs.release-gate.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy (live channel)
+        # firebase.json "predeploy" runs scripts/build-site.sh, so Firebase
+        # serves exactly the files the Pages job publishes.
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OT_MONITORING_TRACTOR }}
+          projectId: ot-monitoring-tractor
+          channelId: live
