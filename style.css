@@ -11947,3 +11947,4 @@ tr.tw-hide { display: none !important; }
 .pt-note { font-size: 13px; color: var(--warning-strong); background: var(--warning-bg); border-radius: var(--radius); padding: 8px 10px; margin: 10px 0 0; }
 .pt-burn { align-items: flex-start; margin-top: 14px; padding: 10px; border: 1px solid var(--warning-border, #FEDF89); border-radius: var(--radius); background: var(--warning-bg); }
 #ptEditModes { margin-bottom: 10px; }
+#viewTools [hidden] { display: none !important; }
