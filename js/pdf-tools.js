@@ -497,6 +497,8 @@ let _ptPadInk = false;
 let _ptPadImg = null;     // a signature taken from a picture
 let _ptSigUrlCache = null;
 let _ptEdPicture = null;  // { url, aspect } for the Picture mode
+let _ptEdSel = -1;        // the selected mark (index): the Size slider and the corner grip act on it
+let _ptInk = '#000000';   // signature ink (2.53.1: black by default)
 const PT_BURN_DPI = 200;
 
 async function ptSignPick(list) {
@@ -505,7 +507,7 @@ async function ptSignPick(list) {
     const inp = document.getElementById('ptSignInput'); if (inp) inp.value = '';
     if (!f) return;
     if (_ptEd && _ptEd.doc) { try { await _ptEd.doc.destroy(); } catch (_) {} }
-    _ptEd = null; _ptEdMarks = []; _ptEdPage = 1;
+    _ptEd = null; _ptEdMarks = []; _ptEdPage = 1; _ptEdSel = -1;
     try {
         const lib = await loadPdfJs();
         f.doc = await lib.getDocument({ data: f.bytes.slice(), isEvalSupported: false }).promise;
@@ -542,7 +544,7 @@ function _ptSignUi() {
     const info = document.getElementById('ptSignInfo');
     if (info) info.textContent = !ok ? ''
         : _ptEdMode === 'white' ? 'Drag over the part to cover. A white box only covers it — tick "Remove for good" below to really remove it.'
-        : n ? `${n} item${n === 1 ? '' : 's'} placed. Drag one to move it, × to remove it.`
+        : n ? `${n} item${n === 1 ? '' : 's'} placed. Drag an item to move it, drag its corner (or use Size) to make it bigger or smaller, × to remove it.`
         : _ptEdMode === 'sig' ? 'Draw your signature, then tap the page where it should go.'
         : _ptEdMode === 'text' ? 'Type the text, then tap the page where it should go.'
         : 'Choose a picture, then tap the page where it should go.';
@@ -573,11 +575,11 @@ function _ptSignDrawMarks() {
     _ptEdMarks.forEach((m, i) => {
         if (m.page !== _ptEdPage) return;
         const el = document.createElement('div');
-        el.className = `pt-mark${m.type === 'white' ? ' pt-mark--white' : ''}`;
+        el.className = `pt-mark${m.type === 'white' ? ' pt-mark--white' : ''}${i === _ptEdSel ? ' pt-mark--sel' : ''}`;
         el.style.left = `${m.fx * 100}%`; el.style.top = `${m.fy * 100}%`; el.style.width = `${m.fw * 100}%`;
         if (m.type === 'white') el.style.height = `${m.fh * 100}%`;
         el.dataset.i = String(i);
-        el.innerHTML = `${m.type === 'white' ? '' : `<img alt="${escapeHtml(m.what || 'Item')}" src="${m.url}">`}<button type="button" aria-label="Remove this ${m.type === 'white' ? 'white box' : escapeHtml(m.what || 'item')}">&times;</button>`;
+        el.innerHTML = `${m.type === 'white' ? '' : `<img alt="${escapeHtml(m.what || 'Item')}" src="${m.url}">`}<button type="button" aria-label="Remove this ${m.type === 'white' ? 'white box' : escapeHtml(m.what || 'item')}">&times;</button><span class="pt-mark__grip" title="Drag to make it bigger or smaller"></span>`;
         box.appendChild(el);
     });
 }
@@ -588,18 +590,49 @@ function ptSignGo(d) {
     _ptEdPage = n;
     _ptSignDrawPage();
 }
+// Preview width / height, to keep a picture's height in step with its width.
+function _ptEdBoxRatio() {
+    const box = document.getElementById('ptSignPreview');
+    const r = box && box.getBoundingClientRect();
+    return r && r.height ? r.width / r.height : 595 / 842;
+}
+// A picture mark at a new width (share of the page width), kept on the page.
+function _ptEdSetWidth(m, fw) {
+    m.fw = Math.min(1 - m.fx, Math.max(0.03, fw));
+    m.fh = m.fw * m.aspect * _ptEdBoxRatio();
+    if (m.fy + m.fh > 1) m.fy = Math.max(0, 1 - m.fh);
+}
+function _ptEdSelect(i) {
+    _ptEdSel = i;
+    const m = _ptEdMarks[i];
+    const sl = document.getElementById('ptSignSize');
+    if (m && m.type === 'img' && sl) sl.value = String(Math.round(m.fw * 100));
+}
+// The slider sets the size of new signatures and pictures, and of the selected one.
 function ptSignResize(v) {
-    _ptEdWidth = Math.min(0.6, Math.max(0.05, Number(v) / 100 || 0.25));
-    // The last picture mark on this page follows the slider, so its size can be set after placing it.
-    for (let i = _ptEdMarks.length - 1; i >= 0; i--) {
-        const m = _ptEdMarks[i];
-        if (m.page === _ptEdPage && m.type === 'img') { m.fw = _ptEdWidth; m.fx = Math.min(m.fx, 1 - m.fw); break; }
-    }
+    _ptEdWidth = Math.min(0.9, Math.max(0.03, Number(v) / 100 || 0.25));
+    const m = _ptEdMarks[_ptEdSel];
+    if (m && m.page === _ptEdPage && m.type === 'img') _ptEdSetWidth(m, _ptEdWidth);
     _ptSignDrawMarks();
+}
+// Ink colour for the pad; what is already drawn takes the new colour too.
+function ptSignInk(color) {
+    _ptInk = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#000000';
+    const pad = document.getElementById('ptSignPad');
+    if (!pad) return;
+    const ctx = pad.getContext('2d');
+    ctx.strokeStyle = _ptInk; ctx.fillStyle = _ptInk;
+    if (!_ptPadInk || _ptPadImg) return;
+    const d = ctx.getImageData(0, 0, pad.width, pad.height), px = d.data;
+    const r = parseInt(_ptInk.slice(1, 3), 16), g = parseInt(_ptInk.slice(3, 5), 16), b = parseInt(_ptInk.slice(5, 7), 16);
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3]) { px[i] = r; px[i + 1] = g; px[i + 2] = b; }
+    ctx.putImageData(d, 0, 0);
+    _ptSigUrlCache = null;
 }
 function ptSignUndo() {
     if (!_ptEdMarks.length) return;
     const m = _ptEdMarks.pop();
+    if (_ptEdSel >= _ptEdMarks.length) _ptEdSel = -1;
     if (m.page !== _ptEdPage) { _ptEdPage = m.page; _ptSignDrawPage(); return; }
     _ptSignDrawMarks(); _ptSignUi();
 }
@@ -610,7 +643,7 @@ function _ptPadInit() {
     if (!pad || pad.dataset.ready) return;
     pad.dataset.ready = '1';
     const ctx = pad.getContext('2d');
-    ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b2a6f';
+    ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = _ptInk;
     let drawing = false, last = null;
     const at = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
     pad.addEventListener('pointerdown', e => {
@@ -635,14 +668,23 @@ function _ptPadInit() {
     const frac = e => { const r = box.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
     box.addEventListener('pointerdown', e => {
         if (e.target.closest('.pt-mark button')) {
-            _ptEdMarks.splice(Number(e.target.closest('.pt-mark').dataset.i), 1);
+            const i = Number(e.target.closest('.pt-mark').dataset.i);
+            _ptEdMarks.splice(i, 1);
+            if (_ptEdSel === i) _ptEdSel = -1; else if (_ptEdSel > i) _ptEdSel--;
             _ptSignDrawMarks(); _ptSignUi(); e.preventDefault(); return;
         }
         const mk = e.target.closest('.pt-mark');
         const [x, y] = frac(e);
         if (mk) {
-            const m = _ptEdMarks[Number(mk.dataset.i)];
-            drag = { m, el: mk, dx: x - m.fx, dy: y - m.fy };
+            const i = Number(mk.dataset.i);
+            const m = _ptEdMarks[i];
+            if (i !== _ptEdSel) {
+                _ptEdSelect(i);
+                box.querySelectorAll('.pt-mark--sel').forEach(el => el.classList.remove('pt-mark--sel'));
+                mk.classList.add('pt-mark--sel');
+            }
+            // The corner grip resizes; anywhere else on the item moves it.
+            drag = { m, el: mk, dx: x - m.fx, dy: y - m.fy, resize: !!e.target.closest('.pt-mark__grip') };
             try { mk.setPointerCapture(e.pointerId); } catch (_) {}
             e.preventDefault(); return;
         }
@@ -668,6 +710,12 @@ function _ptPadInit() {
         }
         if (!drag) return;
         const m = drag.m;
+        if (drag.resize) {
+            if (m.type === 'white') { m.fw = Math.max(0.01, x - m.fx); m.fh = Math.max(0.005, y - m.fy); drag.el.style.height = `${m.fh * 100}%`; }
+            else { _ptEdSetWidth(m, x - m.fx); _ptEdSelect(_ptEdMarks.indexOf(m)); }
+            drag.el.style.width = `${m.fw * 100}%`;
+            return;
+        }
         m.fx = Math.min(1 - m.fw, Math.max(0, x - drag.dx));
         m.fy = Math.min(1 - (m.fh || 0.02), Math.max(0, y - drag.dy));
         drag.el.style.left = `${m.fx * 100}%`; drag.el.style.top = `${m.fy * 100}%`;
@@ -676,6 +724,7 @@ function _ptPadInit() {
         if (sweep) {
             // A tap without a drag (or a sliver) gives nothing; a white box is at least a few points.
             if (sweep.m.fw < 0.01 || sweep.m.fh < 0.005) _ptEdMarks.splice(_ptEdMarks.indexOf(sweep.m), 1);
+            else _ptEdSel = _ptEdMarks.indexOf(sweep.m);
             sweep = null; _ptSignDrawMarks(); _ptSignUi();
         }
         drag = null;
@@ -810,6 +859,7 @@ async function ptSignPlace(fx, fy) {
     const fh = n.fw * n.aspect * (r.width / (r.height || 1));
     _ptEdMarks.push({ page: _ptEdPage, type: 'img', url: n.url, aspect: n.aspect, what: n.what, fw: n.fw, fh,
         fx: Math.min(1 - n.fw, Math.max(0, fx - n.fw / 2)), fy: Math.min(1 - fh, Math.max(0, fy - fh / 2)) });
+    _ptEdSelect(_ptEdMarks.length - 1);
     _ptSignDrawMarks(); _ptSignUi();
 }
 // Display box (top-left origin, in points) → where pdf-lib draws the item
