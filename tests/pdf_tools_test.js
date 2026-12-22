@@ -176,9 +176,39 @@ const { launch, BASE_URL } = require('./_env');
         await ptSignSave(); await tick(100);
         t('edit: without a signature it is named and logged as Edit', [/^OT_PDF-Edit_/.test(downloads[4] || ''), exports[4] && exports[4].area], [true, 'PDF Tools - Edit']);
 
+        // 2.53.1: black ink by default, Blue recolours what is drawn
+        t('ink: black by default', [document.getElementById('ptSignInk').value, _ptInk], ['#000000', '#000000']);
+        ptSignInk('#0b2a6f');
+        const inkPx = (() => { const c = document.getElementById('ptSignPad'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) return [d[i], d[i + 1], d[i + 2]]; return null; })();
+        t('ink: Blue recolours the drawn signature', inkPx, [11, 42, 111]);
+        ptSignInk('#000000');
+        // 2.53.1: Size acts on the selected item, not only the last one placed
+        ptEditMode('sig');
+        _ptEdMarks = []; _ptEdSel = -1; _ptSignDrawMarks();
+        await ptSignPlace(0.3, 0.3); await ptSignPlace(0.7, 0.7);
+        _ptEdSelect(0); ptSignResize(40);
+        t('size: the slider resizes the selected item', _ptEdMarks.map(m => Math.round(m.fw * 100)), [40, 25]);
+        t('size: selecting an item sets the slider to its size', (_ptEdSelect(1), document.getElementById('ptSignSize').value), '25');
+        _ptSignDrawMarks();
+        t('size: every item has a corner grip', document.querySelectorAll('#ptSignPreview .pt-mark .pt-mark__grip').length, 2);
+
         HTMLAnchorElement.prototype.click = realClick;
         return T;
     });
+
+    // Real pointer: drag the corner grip of the second item to make it bigger.
+    await page.locator('#ptSignPreview').scrollIntoViewIfNeeded();
+    const grip = await page.locator('#ptSignPreview .pt-mark[data-i="1"] .pt-mark__grip').boundingBox();
+    const before = await page.evaluate(() => _ptEdMarks[1].fw);
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down(); await page.mouse.move(grip.x - 60, grip.y + 10, { steps: 5 }); await page.mouse.up();
+    const after = await page.evaluate(() => [_ptEdMarks[1].fw, _ptEdSel, _ptEdMarks[1].fx]);
+    T.push({ n: 'grip: dragging the corner resizes that item (smaller) and selects it', g: [after[0] < before, after[1]], w: [true, 1], pass: after[0] < before && after[1] === 1 });
+    const fx0 = after[2];
+    const mk = await page.locator('#ptSignPreview .pt-mark[data-i="1"] img').boundingBox();
+    await page.mouse.move(mk.x + 5, mk.y + 5); await page.mouse.down(); await page.mouse.move(mk.x - 40, mk.y + 5, { steps: 4 }); await page.mouse.up();
+    const fx1 = await page.evaluate(() => _ptEdMarks[1].fx);
+    T.push({ n: 'grip: dragging the item itself still moves it', g: fx1 < fx0, w: true, pass: fx1 < fx0 });
 
     let pass = 0;
     T.forEach(x => { if (x.pass) pass++; else console.log('FAIL', x.n, '\n  got   :', JSON.stringify(x.g), '\n  wanted:', JSON.stringify(x.w)); });

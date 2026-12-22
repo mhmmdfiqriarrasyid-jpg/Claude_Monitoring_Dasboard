@@ -11948,3 +11948,8 @@ tr.tw-hide { display: none !important; }
 .pt-burn { align-items: flex-start; margin-top: 14px; padding: 10px; border: 1px solid var(--warning-border, #FEDF89); border-radius: var(--radius); background: var(--warning-bg); }
 #ptEditModes { margin-bottom: 10px; }
 #viewTools [hidden] { display: none !important; }
+/* 2.53.1: the selected item and its corner grip (drag to resize). */
+.pt-mark--sel { border-style: solid; box-shadow: 0 0 0 2px rgba(15, 118, 110, .25); }
+.pt-mark__grip { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 4px;
+    background: var(--primary); border: 2px solid #fff; cursor: nwse-resize; touch-action: none; }
+@media (pointer: coarse) { .pt-mark__grip { width: 26px; height: 26px; right: -13px; bottom: -13px; } }
