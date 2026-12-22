@@ -271,6 +271,10 @@
                 <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"></path><path d="m3 7 9 5 9-5"></path><path d="M12 12v10"></path></svg>
                 <span class="nav__text">3D Models</span>
             </button>
+            <button type="button" class="nav__link" data-view="tools" onclick="navigateTo('tools')">
+                <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M9 13h6"></path><path d="M9 17h4"></path></svg>
+                <span class="nav__text">PDF Tools</span>
+            </button>
         </div>
         <div class="nav-group" role="group" aria-labelledby="navGroupAdmin">
             <div class="nav-group__label" id="navGroupAdmin">Admin</div>
@@ -2524,6 +2528,118 @@
         </div>
         <div class="m3-grid" id="m3Grid"></div>
     </div><!-- /viewModels3d -->
+
+    <!-- ==================== PDF TOOLS (2.53.0, js/pdf-tools.js) ==================== -->
+    <div id="viewTools" class="view" style="display:none;">
+        <div class="page-head">
+            <div class="page-head__text">
+                <h1 class="page-head__title">PDF Tools</h1>
+                <span class="page-head__sub">Merge, rotate, compress and sign PDFs — done on this device, nothing is uploaded</span>
+            </div>
+        </div>
+        <div class="lc-cats pt-tabs" role="tablist" aria-label="PDF tools">
+            <button type="button" class="lc-cat" role="tab" id="ptTab-merge" aria-controls="ptPanel-merge" aria-selected="true" onclick="ptShowTool('merge')">Merge &amp; rotate</button>
+            <button type="button" class="lc-cat" role="tab" id="ptTab-compress" aria-controls="ptPanel-compress" aria-selected="false" onclick="ptShowTool('compress')">Compress</button>
+            <button type="button" class="lc-cat" role="tab" id="ptTab-sign" aria-controls="ptPanel-sign" aria-selected="false" onclick="ptShowTool('sign')">Edit &amp; sign</button>
+        </div>
+        <section class="pt-card" id="ptPanel-merge" role="tabpanel" aria-labelledby="ptTab-merge">
+            <p class="pt-card__help">Add one or more PDFs or photos. Arrange the pages (drag them, or use the arrows), turn the ones that are sideways, then download one PDF.</p>
+            <label class="pt-drop" id="ptDrop">
+                <input type="file" id="ptMergeInput" multiple accept=".pdf,application/pdf,image/jpeg,image/png,image/webp" onchange="ptAddFiles(this.files)">
+                <span class="pt-drop__text"><b>Choose files</b> or drop them here</span>
+                <span class="pt-drop__hint">PDF, JPG, PNG · up to 30 files, 50 MB in total</span>
+            </label>
+            <p class="pt-info" id="ptMergeInfo" aria-live="polite"></p>
+            <ul class="pt-files" id="ptFiles"></ul>
+            <div class="pt-actions">
+                <button type="button" class="btn btn-secondary" id="ptRotateAllBtn" onclick="ptRotateAll()" disabled>Rotate all</button>
+                <button type="button" class="btn btn-secondary" id="ptClearBtn" onclick="ptClear()" disabled>Clear</button>
+                <button type="button" class="btn btn-primary" id="ptMergeBtn" onclick="ptMerge()" disabled>Download PDF</button>
+            </div>
+            <ol class="pt-pages" id="ptPages" aria-label="Pages of the new PDF, in order"></ol>
+        </section>
+        <section class="pt-card" id="ptPanel-compress" role="tabpanel" aria-labelledby="ptTab-compress" hidden>
+            <p class="pt-card__help">Make a PDF smaller to send it by WhatsApp or e-mail. <b>Light</b> keeps the text but often saves little.
+                <b>Strong</b> turns every page into a picture: much smaller for scans and photos, but the text can no longer be copied or searched and links stop working.</p>
+            <label class="pt-drop pt-drop--one">
+                <input type="file" id="ptCompressInput" accept=".pdf,application/pdf" onchange="ptCompressPick(this.files)">
+                <span class="pt-drop__text"><b>Choose a PDF</b></span>
+                <span class="pt-drop__hint" id="ptCompressFile">One PDF, up to 50 MB</span>
+            </label>
+            <fieldset class="pt-opts">
+                <legend>Mode</legend>
+                <label><input type="radio" name="ptCompressMode" value="light" checked> Light — keep the text</label>
+                <label><input type="radio" name="ptCompressMode" value="strong"> Strong — pages as pictures</label>
+                <label class="pt-opts__sel">Picture quality
+                    <select id="ptCompressDpi">
+                        <option value="100">Small (100 dpi)</option>
+                        <option value="150" selected>Medium (150 dpi)</option>
+                        <option value="200">Sharp (200 dpi)</option>
+                    </select></label>
+            </fieldset>
+            <div class="pt-actions">
+                <button type="button" class="btn btn-primary" id="ptCompressBtn" onclick="ptCompress()" disabled>Compress</button>
+                <button type="button" class="btn btn-secondary" id="ptCompressDl" onclick="ptCompressDownload()" hidden>Download</button>
+            </div>
+            <p class="pt-info" id="ptCompressInfo" aria-live="polite"></p>
+        </section>
+        <section class="pt-card" id="ptPanel-sign" role="tabpanel" aria-labelledby="ptTab-sign" hidden>
+            <p class="pt-card__help">Add a signature, text, a picture or a white box to a PDF. <b>A signature here is a picture of your signature, not a certified
+                digital signature</b> (it is not issued by a PSrE); use it for internal documents. Nothing you draw is saved anywhere.</p>
+            <label class="pt-drop pt-drop--one">
+                <input type="file" id="ptSignInput" accept=".pdf,application/pdf" onchange="ptSignPick(this.files)">
+                <span class="pt-drop__text"><b>Choose a PDF</b></span>
+                <span class="pt-drop__hint" id="ptSignFile">One PDF, up to 50 MB</span>
+            </label>
+            <div class="pt-sign" id="ptSignWork" hidden>
+                <div class="pt-sign__pad">
+                    <div class="lc-cats" id="ptEditModes" role="group" aria-label="What to add">
+                        <button type="button" class="lc-cat" data-mode="sig" aria-pressed="true" onclick="ptEditMode('sig')">Signature</button>
+                        <button type="button" class="lc-cat" data-mode="text" aria-pressed="false" onclick="ptEditMode('text')">Text</button>
+                        <button type="button" class="lc-cat" data-mode="img" aria-pressed="false" onclick="ptEditMode('img')">Picture</button>
+                        <button type="button" class="lc-cat" data-mode="white" aria-pressed="false" onclick="ptEditMode('white')">White-out</button>
+                    </div>
+                    <div data-for-mode="sig">
+                        <canvas id="ptSignPad" class="pt-pad" width="600" height="220" aria-label="Draw your signature here"></canvas>
+                        <div class="pt-actions pt-actions--tight">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="ptPadClear()">Clear</button>
+                            <label class="btn btn-secondary btn-sm pt-upl">Use a picture<input type="file" accept="image/png,image/jpeg" onchange="ptPadImage(this.files)"></label>
+                        </div>
+                        <label class="pt-check"><input type="checkbox" id="ptSignStamp" checked onchange="_ptSigUrlCache = null"> Add my name and the date under it</label>
+                    </div>
+                    <div data-for-mode="text" hidden>
+                        <label class="pt-field">Text <input type="text" id="ptEditText" maxlength="200" placeholder="e.g. Received in good condition"></label>
+                        <div class="pt-opts">
+                            <label class="pt-opts__sel">Size <select id="ptEditTextSize"><option>9</option><option>10</option><option selected>12</option><option>14</option><option>18</option><option>24</option></select> pt</label>
+                            <label class="pt-opts__sel">Colour <select id="ptEditTextColor"><option value="#101828" selected>Black</option><option value="#0b2a6f">Blue</option><option value="#b42318">Red</option></select></label>
+                        </div>
+                    </div>
+                    <div data-for-mode="img" hidden>
+                        <label class="btn btn-secondary btn-sm pt-upl">Choose a picture<input type="file" accept="image/png,image/jpeg" onchange="ptEditPicture(this.files)"></label>
+                        <span class="pt-file__meta" id="ptEditPicName"></span>
+                    </div>
+                    <p class="pt-note" data-for-mode="white" hidden>A white box <b>covers</b> what is under it, but the text is still inside the file and can be copied out.
+                        To really remove it, tick <b>Remove for good</b> before downloading.</p>
+                </div>
+                <div class="pt-sign__page">
+                    <div class="pt-pager">
+                        <button type="button" class="btn btn-secondary btn-sm" id="ptSignPrev" onclick="ptSignGo(-1)" aria-label="Previous page">&larr;</button>
+                        <span id="ptSignPageNo"></span>
+                        <button type="button" class="btn btn-secondary btn-sm" id="ptSignNext" onclick="ptSignGo(1)" aria-label="Next page">&rarr;</button>
+                        <label class="pt-opts__sel" data-for-mode="sig img">Size <input type="range" id="ptSignSize" min="5" max="60" value="25" oninput="ptSignResize(this.value)" aria-label="Size of the signature or picture"></label>
+                    </div>
+                    <div class="pt-preview" id="ptSignPreview"></div>
+                    <p class="pt-info" id="ptSignInfo" aria-live="polite"></p>
+                </div>
+            </div>
+            <label class="pt-check pt-burn" id="ptEditBurnRow" hidden><input type="checkbox" id="ptEditBurn">
+                <span><b>Remove for good</b> what is under the white boxes. Each page with a white box becomes a picture: its text can no longer be copied or searched, and its links stop working.</span></label>
+            <div class="pt-actions">
+                <button type="button" class="btn btn-secondary" id="ptSignUndo" onclick="ptSignUndo()" disabled>Remove last</button>
+                <button type="button" class="btn btn-primary" id="ptSignBtn" onclick="ptSignSave()" disabled>Download PDF</button>
+            </div>
+        </section>
+    </div><!-- /viewTools -->
 
     <!-- ==================== USERS VIEW (Owner only) ==================== -->
     <div id="viewUsers" class="view" style="display:none;">
@@ -5324,6 +5440,7 @@
 <script src="js/paddocks.js" data-part="paddocks"></script>
 <script src="js/license-plan.js" data-part="license-plan"></script>
 <script src="js/offline-queue.js" data-part="offline-queue"></script>
+<script src="js/pdf-tools.js" data-part="pdf-tools"></script>
 <script src="js/boot.js" data-part="boot"></script>
 <script src="projects.js"></script>
 <script src="tickets.js"></script>

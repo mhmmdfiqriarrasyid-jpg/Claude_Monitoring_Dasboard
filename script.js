@@ -2246,6 +2246,8 @@ function navigateTo(view) {
     if (m3View) m3View.style.display = (view === 'models3d') ? 'block' : 'none';
     const bastView = document.getElementById('viewBast');
     if (bastView) bastView.style.display = (view === 'bast') ? 'block' : 'none';
+    const toolsView = document.getElementById('viewTools');
+    if (toolsView) toolsView.style.display = (view === 'tools') ? 'block' : 'none';
 
     const changed = currentView !== view;
     currentView = view;
@@ -2324,6 +2326,7 @@ function navigateTo(view) {
     if (view === 'calendar' && typeof renderCalendarView === 'function') renderCalendarView();
     if (view === 'models3d' && typeof renderModels3dView === 'function') renderModels3dView();
     if (view === 'bast' && typeof renderBastView === 'function') renderBastView();
+    if (view === 'tools' && typeof renderPdfToolsView === 'function') renderPdfToolsView();   // 2.53.0: js/pdf-tools.js
     if (typeof twRefresh === 'function') twRefresh();   // 2.42.0: long lists measured once their page shows
 
     if (view === 'inspection') renderInspectionView();
