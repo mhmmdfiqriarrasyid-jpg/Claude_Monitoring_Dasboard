@@ -18,6 +18,17 @@
   ("Firestore & Storage rules — deploy lewat CLI"): `node scripts/rules-diff.js`, then
   `firebase deploy --only firestore:rules,storage`, then the diff again. No more Console paste.
 
+## UI: tidy it before handing it over (owner's standing rule, 2026-12-23)
+- Every new or changed screen is tidied and checked visually before the PR, without being asked:
+  screenshots at desktop (1366 px) and phone (390 px) width, every tab and state (empty, filled,
+  result, error), with real-length data (long file names, many items).
+- Use the app's own pieces, never browser defaults or text symbols: icon buttons = `.btn-icon` with a
+  Font Awesome icon (`fa-arrow-left`, `fa-rotate-right`, `fa-trash`, `fa-xmark`…), selects =
+  `.form-select` (`--sm`), text inputs = `.form-input`, native checkbox/radio/range get
+  `accent-color: var(--primary)`. No `&larr;`, `&times;`, `↻` as button labels.
+- Check: icons centred and the same size, one primary button per step, nothing overflowing or cut
+  off on a phone, spacing matching neighbouring pages. Fix what the screenshots show, then hand over.
+
 ## Versioning
 - Semver: patch for small changes, minor for features.
 - Always bump `APP_VERSION` (js/version.js) and `CACHE_NAME` (service-worker.js) together.

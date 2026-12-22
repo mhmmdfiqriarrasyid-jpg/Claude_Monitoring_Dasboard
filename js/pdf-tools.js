@@ -84,10 +84,10 @@ function renderPdfToolsView() {
         <div class="pt-page__cap"><b>${i + 1}</b> <span title="${escapeHtml(names.get(p.fileId) || '')}">${escapeHtml(names.get(p.fileId) || '')}</span>
             ${_ptFiles.find(f => f.id === p.fileId && f.kind === 'pdf') ? `<span class="pt-page__no">p. ${p.index + 1}</span>` : ''}</div>
         <div class="pt-page__tools">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="ptMovePage('${p.key}', -1)" ${i === 0 || _ptBusy ? 'disabled' : ''} aria-label="Move page ${i + 1} earlier">&larr;</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="ptMovePage('${p.key}', 1)" ${i === _ptPages.length - 1 || _ptBusy ? 'disabled' : ''} aria-label="Move page ${i + 1} later">&rarr;</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="ptRotatePage('${p.key}')" ${_ptBusy ? 'disabled' : ''} aria-label="Rotate page ${i + 1}">&#x21bb;</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="ptRemovePage('${p.key}')" ${_ptBusy ? 'disabled' : ''} aria-label="Remove page ${i + 1}">&times;</button>
+            <button type="button" class="btn-icon" onclick="ptMovePage('${p.key}', -1)" ${i === 0 || _ptBusy ? 'disabled' : ''} aria-label="Move page ${i + 1} earlier" title="Move earlier"><i class="fas fa-arrow-left" aria-hidden="true"></i></button>
+            <button type="button" class="btn-icon" onclick="ptMovePage('${p.key}', 1)" ${i === _ptPages.length - 1 || _ptBusy ? 'disabled' : ''} aria-label="Move page ${i + 1} later" title="Move later"><i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+            <button type="button" class="btn-icon" onclick="ptRotatePage('${p.key}')" ${_ptBusy ? 'disabled' : ''} aria-label="Rotate page ${i + 1}" title="Rotate"><i class="fas fa-rotate-right" aria-hidden="true"></i></button>
+            <button type="button" class="btn-icon" onclick="ptRemovePage('${p.key}')" ${_ptBusy ? 'disabled' : ''} aria-label="Remove page ${i + 1}" title="Remove page"><i class="fas fa-trash" aria-hidden="true"></i></button>
         </div></li>`).join('');
     grid.querySelectorAll('.pt-page').forEach(li => {
         const t = _ptThumbs.get(li.dataset.key);
@@ -413,6 +413,8 @@ async function ptCompressPick(list) {
 function _ptCompressUi(msg) {
     const btn = document.getElementById('ptCompressBtn'), dl = document.getElementById('ptCompressDl'), info = document.getElementById('ptCompressInfo');
     if (btn) btn.disabled = _ptBusy || !_ptCmp;
+    // One main button at a time: Compress, then Download once there is a smaller copy.
+    if (btn) { btn.classList.toggle('btn-primary', !_ptCmpOut); btn.classList.toggle('btn-secondary', !!_ptCmpOut); }
     if (dl) dl.hidden = !_ptCmpOut;
     if (info && msg != null) info.textContent = msg;
 }
@@ -579,7 +581,7 @@ function _ptSignDrawMarks() {
         el.style.left = `${m.fx * 100}%`; el.style.top = `${m.fy * 100}%`; el.style.width = `${m.fw * 100}%`;
         if (m.type === 'white') el.style.height = `${m.fh * 100}%`;
         el.dataset.i = String(i);
-        el.innerHTML = `${m.type === 'white' ? '' : `<img alt="${escapeHtml(m.what || 'Item')}" src="${m.url}">`}<button type="button" aria-label="Remove this ${m.type === 'white' ? 'white box' : escapeHtml(m.what || 'item')}">&times;</button><span class="pt-mark__grip" title="Drag to make it bigger or smaller"></span>`;
+        el.innerHTML = `${m.type === 'white' ? '' : `<img alt="${escapeHtml(m.what || 'Item')}" src="${m.url}">`}<button type="button" aria-label="Remove this ${m.type === 'white' ? 'white box' : escapeHtml(m.what || 'item')}" title="Remove"><i class="fas fa-xmark" aria-hidden="true"></i></button><span class="pt-mark__grip" title="Drag to make it bigger or smaller"></span>`;
         box.appendChild(el);
     });
 }
