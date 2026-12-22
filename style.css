@@ -11904,7 +11904,7 @@ tr.tw-hide { display: none !important; }
 .pt-info { color: var(--text-secondary); font-size: 14px; margin: 12px 0 0; }
 .pt-files { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .pt-file { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
-.pt-file__name { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-file__name { font-weight: 600; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pt-file__meta { color: var(--text-secondary); font-size: 13px; }
 .pt-file--bad .pt-file__meta { color: var(--danger); }
 .pt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
@@ -11921,10 +11921,12 @@ tr.tw-hide { display: none !important; }
 .pt-page__cap { font-size: 12px; display: flex; gap: 6px; align-items: baseline; min-width: 0; }
 .pt-page__cap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
 .pt-page__cap .pt-page__no { flex: none; }
-.pt-page__tools { display: flex; gap: 4px; justify-content: space-between; }
-.pt-page__tools .btn { flex: 1; padding: 4px 0; min-width: 0; }
+.pt-page__tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.pt-page__tools .btn-icon { width: auto; height: 32px; font-size: 13px; }
 .pt-opts { border: 0; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
-.pt-opts legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.pt-opts legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; padding: 0; }
+.pt-opts > label { font-size: 14px; }
+.pt-opts .form-select--sm { min-width: 0; }
 .pt-opts label { display: inline-flex; gap: 6px; align-items: center; }
 .pt-opts__sel { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
 .pt-sign { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 2fr); gap: 18px; margin-top: 16px; }
@@ -11939,11 +11941,12 @@ tr.tw-hide { display: none !important; }
 .pt-preview > canvas { display: block; max-width: 100%; height: auto; }
 .pt-mark { position: absolute; border: 1px dashed var(--primary); cursor: move; touch-action: none; }
 .pt-mark img { display: block; width: 100%; height: auto; pointer-events: none; }
-.pt-mark button { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--danger); color: #fff; line-height: 1; cursor: pointer; }
+.pt-mark button { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; border: 2px solid #fff; background: var(--danger); color: #fff; font-size: 12px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .pt-page__thumb > canvas, .pt-page__thumb > img { transition: none; } }
 .pt-mark--white { background: #fff; border-color: var(--danger); }
 .pt-field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; margin-top: 10px; }
-.pt-field input { padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); font: inherit; }
+
 .pt-note { font-size: 13px; color: var(--warning-strong); background: var(--warning-bg); border-radius: var(--radius); padding: 8px 10px; margin: 10px 0 0; }
 .pt-burn { align-items: flex-start; margin-top: 14px; padding: 10px; border: 1px solid var(--warning-border, #FEDF89); border-radius: var(--radius); background: var(--warning-bg); }
 #ptEditModes { margin-bottom: 10px; }
@@ -11953,3 +11956,12 @@ tr.tw-hide { display: none !important; }
 .pt-mark__grip { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 4px;
     background: var(--primary); border: 2px solid #fff; cursor: nwse-resize; touch-action: none; }
 @media (pointer: coarse) { .pt-mark__grip { width: 26px; height: 26px; right: -13px; bottom: -13px; } }
+/* 2.53.2: tidy-up — app colours for native controls, long file names never push the row off a phone. */
+#viewTools input[type="range"], #viewTools input[type="checkbox"], #viewTools input[type="radio"] { accent-color: var(--primary); }
+.pt-file__meta { flex: none; }
+.pt-files { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 560px) {
+    .pt-file { flex-wrap: wrap; row-gap: 4px; }
+    .pt-file__name { flex-basis: 100%; }
+    .pt-file__meta { flex: 1 1 0; }
+}

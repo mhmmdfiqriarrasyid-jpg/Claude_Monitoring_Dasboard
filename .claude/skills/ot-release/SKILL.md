@@ -15,6 +15,8 @@ description: Use before committing and pushing an app change in this repo - vers
    (`node scripts/split-check.js --against HEAD`).
 3. If files moved or a feature or collection was added, update `docs/CODEMAP.md` (once it is on the
    branch, `tests/split_test.js` enforces it).
+3b. UI changed: tidy and check it visually first (CLAUDE.md "UI: tidy it before handing it over") —
+   desktop and phone screenshots of every state, app components only, no text symbols on buttons.
 4. Fresh container: `npm install`, and `npm ci` inside `functions/`, before testing; otherwise some
    suites fail with "tidak ada ringkasan".
 5. `PORT=8797 npm test`, through the `runner` agent. All must pass before a push. After a failure,

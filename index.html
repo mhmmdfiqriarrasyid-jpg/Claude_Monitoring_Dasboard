@@ -2571,7 +2571,7 @@
                 <label><input type="radio" name="ptCompressMode" value="light" checked> Light — keep the text</label>
                 <label><input type="radio" name="ptCompressMode" value="strong"> Strong — pages as pictures</label>
                 <label class="pt-opts__sel">Picture quality
-                    <select id="ptCompressDpi">
+                    <select class="form-select form-select--sm" id="ptCompressDpi">
                         <option value="100">Small (100 dpi)</option>
                         <option value="150" selected>Medium (150 dpi)</option>
                         <option value="200">Sharp (200 dpi)</option>
@@ -2579,7 +2579,7 @@
             </fieldset>
             <div class="pt-actions">
                 <button type="button" class="btn btn-primary" id="ptCompressBtn" onclick="ptCompress()" disabled>Compress</button>
-                <button type="button" class="btn btn-secondary" id="ptCompressDl" onclick="ptCompressDownload()" hidden>Download</button>
+                <button type="button" class="btn btn-primary" id="ptCompressDl" onclick="ptCompressDownload()" hidden>Download smaller PDF</button>
             </div>
             <p class="pt-info" id="ptCompressInfo" aria-live="polite"></p>
         </section>
@@ -2604,15 +2604,15 @@
                         <div class="pt-actions pt-actions--tight">
                             <button type="button" class="btn btn-secondary btn-sm" onclick="ptPadClear()">Clear</button>
                             <label class="btn btn-secondary btn-sm pt-upl">Use a picture<input type="file" accept="image/png,image/jpeg" onchange="ptPadImage(this.files)"></label>
-                            <label class="pt-opts__sel">Ink <select id="ptSignInk" onchange="ptSignInk(this.value)"><option value="#000000" selected>Black</option><option value="#0b2a6f">Blue</option></select></label>
+                            <label class="pt-opts__sel">Ink <select class="form-select form-select--sm" id="ptSignInk" onchange="ptSignInk(this.value)"><option value="#000000" selected>Black</option><option value="#0b2a6f">Blue</option></select></label>
                         </div>
                         <label class="pt-check"><input type="checkbox" id="ptSignStamp" checked onchange="_ptSigUrlCache = null"> Add my name and the date under it</label>
                     </div>
                     <div data-for-mode="text" hidden>
-                        <label class="pt-field">Text <input type="text" id="ptEditText" maxlength="200" placeholder="e.g. Received in good condition"></label>
+                        <label class="pt-field">Text <input type="text" class="form-input" id="ptEditText" maxlength="200" placeholder="e.g. Received in good condition"></label>
                         <div class="pt-opts">
-                            <label class="pt-opts__sel">Size <select id="ptEditTextSize"><option>9</option><option>10</option><option selected>12</option><option>14</option><option>18</option><option>24</option></select> pt</label>
-                            <label class="pt-opts__sel">Colour <select id="ptEditTextColor"><option value="#101828" selected>Black</option><option value="#0b2a6f">Blue</option><option value="#b42318">Red</option></select></label>
+                            <label class="pt-opts__sel">Size <select class="form-select form-select--sm" id="ptEditTextSize"><option>9</option><option>10</option><option selected>12</option><option>14</option><option>18</option><option>24</option></select> pt</label>
+                            <label class="pt-opts__sel">Colour <select class="form-select form-select--sm" id="ptEditTextColor"><option value="#101828" selected>Black</option><option value="#0b2a6f">Blue</option><option value="#b42318">Red</option></select></label>
                         </div>
                     </div>
                     <div data-for-mode="img" hidden>
@@ -2624,9 +2624,9 @@
                 </div>
                 <div class="pt-sign__page">
                     <div class="pt-pager">
-                        <button type="button" class="btn btn-secondary btn-sm" id="ptSignPrev" onclick="ptSignGo(-1)" aria-label="Previous page">&larr;</button>
+                        <button type="button" class="btn-icon" id="ptSignPrev" onclick="ptSignGo(-1)" aria-label="Previous page" title="Previous page"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
                         <span id="ptSignPageNo"></span>
-                        <button type="button" class="btn btn-secondary btn-sm" id="ptSignNext" onclick="ptSignGo(1)" aria-label="Next page">&rarr;</button>
+                        <button type="button" class="btn-icon" id="ptSignNext" onclick="ptSignGo(1)" aria-label="Next page" title="Next page"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
                         <label class="pt-opts__sel" data-for-mode="sig img">Size <input type="range" id="ptSignSize" min="3" max="90" value="25" oninput="ptSignResize(this.value)" aria-label="Size of the signature or picture"></label>
                     </div>
                     <div class="pt-preview" id="ptSignPreview"></div>
