@@ -212,6 +212,10 @@
                 <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10h6"></path><rect x="8" y="6" width="13" height="8" rx="1.5"></rect><circle cx="11.5" cy="17.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle><path d="M12 10h5"></path></svg>
                 <span class="nav__text">Implements</span>
             </button>
+            <button type="button" class="nav__link" data-view="coa" onclick="navigateTo('coa')">
+                <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16"></path><path d="M4 15h16"></path><path d="M10 3 8 21"></path><path d="M16 3l-2 18"></path></svg>
+                <span class="nav__text">COA</span>
+            </button>
             <button type="button" class="nav__link" data-view="damage" onclick="goNav('damage')">
                 <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
                 <span class="nav__text">Damage</span>
@@ -2529,6 +2533,62 @@
         <div class="m3-grid" id="m3Grid"></div>
     </div><!-- /viewModels3d -->
 
+    <!-- ==================== COA (2.54.0, js/coa.js) ==================== -->
+    <div id="viewCoa" class="view" style="display:none;">
+        <div class="page-head fp-head">
+            <div class="page-head__text">
+                <h1 class="page-head__title">Chart of Accounts (COA)</h1>
+                <span class="page-head__sub" id="coaSub"></span>
+            </div>
+            <div class="page-head__actions edit-toolbar">
+                <input type="file" id="coaImportInput" aria-label="Choose the COA Excel or CSV file to import" accept=".xlsx,.xls,.csv" style="display:none" onchange="importCoaFile(event)">
+                <button type="button" class="btn btn-secondary" id="coaHistoryBtn" onclick="openCoaHistory()"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Revisions</button>
+                <button type="button" class="btn btn-secondary csv-export" id="coaExportBtn" onclick="exportCoa()"><i class="fas fa-file-export" aria-hidden="true"></i> Export</button>
+                <button type="button" class="btn btn-secondary" data-owner-only style="display:none" onclick="document.getElementById('coaImportInput').click()"><i class="fas fa-file-import" aria-hidden="true"></i> Import Excel</button>
+                <button type="button" class="btn btn-success" data-owner-only style="display:none" onclick="openCoaForm()"><i class="fas fa-plus" aria-hidden="true"></i> Add code</button>
+            </div>
+        </div>
+        <div class="coa-note coa-note--warn coa-note--bar" id="coaOldRev" role="status" hidden>
+            <i class="fas fa-clock-rotate-left" aria-hidden="true"></i><span id="coaOldRevText"></span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeCoaRevision()">Back to current</button>
+        </div>
+        <details class="coa-legacy" id="coaLegacy" hidden>
+            <summary id="coaLegacyTitle"></summary>
+            <ul id="coaLegacyList"></ul>
+        </details>
+        <section class="table-card coa-empty" id="coaEmpty" hidden>
+            <h2>No COA list yet</h2>
+            <p id="coaEmptyText"></p>
+        </section>
+        <section class="table-card fp-card" id="coaCard" aria-label="COA codes" hidden>
+            <div class="fp-cardbar">
+                <div class="fp-cardbar__tools fp-cardbar__tools--start edit-toolbar">
+                    <div class="edit-search">
+                        <i class="fas fa-search" aria-hidden="true"></i>
+                        <input type="text" id="coaSearch" aria-label="Search COA" placeholder="Search code or name..." oninput="renderCoaRows()">
+                    </div>
+                    <label class="fp-select"><span class="fp-select__label">Status</span>
+                        <select id="coaStatusFilter" class="form-select form-select--sm" onchange="renderCoaRows()">
+                            <option value="active">Active</option><option value="inactive">Inactive</option><option value="">All</option></select></label>
+                    <span id="coaCount" class="fp-count" aria-live="polite"></span>
+                </div>
+            </div>
+            <!-- Pick a Process, a Subprocess and a Group; the operations of that group are listed. Narrow
+                 screens get the three as selects (coaPicks), wide ones as columns (coaCols). -->
+            <div class="coa-picks" id="coaPicks"></div>
+            <div class="coa-browse">
+                <div class="coa-cols" id="coaCols"></div>
+                <div class="coa-ops">
+                    <table class="data-table fp-table" id="coaTable">
+                        <thead><tr><th>Operation</th><th>COA</th><th>Implements</th><th class="col-actions" id="coaActionsHead"><span class="fp-sr">Actions</span></th></tr></thead>
+                        <tbody id="coaBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <p class="coa-none" id="coaNone" hidden>No codes match.</p>
+        </section>
+    </div><!-- /viewCoa -->
+
     <!-- ==================== PDF TOOLS (2.53.0, js/pdf-tools.js) ==================== -->
     <div id="viewTools" class="view" style="display:none;">
         <div class="page-head">
@@ -3205,6 +3265,50 @@
     </div>
 </div>
 
+<!-- ===== COA (2.54.0, js/coa.js): add/rename, import preview, revisions ===== -->
+<div class="modal-overlay" id="coaFormModal">
+    <div class="modal-card modal-card--vm" role="dialog" aria-labelledby="coaFormTitle">
+        <div class="modal-header"><h3 id="coaFormTitle">Add COA code</h3><button type="button" class="btn-icon" onclick="closeCoaForm()" aria-label="Close" title="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+        <div class="modal-body">
+            <form id="coaForm" onsubmit="submitCoaForm(event)">
+                <p class="coa-form__help" id="coaFormHelp"></p>
+                <div id="coaFormParts"></div>
+                <div class="coa-form__out" id="coaFormOut"><span>COA</span><strong class="coa-code" id="coaFormCode"></strong><small id="coaFormMsg" aria-live="polite"></small></div>
+                <label class="form-label" for="coaFormNote">Revision note</label>
+                <input class="form-input" id="coaFormNote" maxlength="300" placeholder="Why this changes" autocomplete="off">
+            </form>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="btn btn-secondary" onclick="closeCoaForm()">Cancel</button>
+            <button type="submit" form="coaForm" class="btn btn-primary">Save revision</button>
+        </div>
+    </div>
+</div>
+<div class="modal-overlay" id="coaImportModal">
+    <div class="modal-card modal-card--vm" role="dialog" aria-labelledby="coaImportTitle">
+        <div class="modal-header"><h3 id="coaImportTitle">Check the COA import</h3><button type="button" class="btn-icon" onclick="closeCoaImport()" aria-label="Close" title="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+        <div class="modal-body">
+            <p class="coa-file" id="coaImportFile"></p>
+            <div id="coaImportBody"></div>
+            <div id="coaImportFoot">
+                <label class="form-label" for="coaImportNote">Revision note</label>
+                <input class="form-input" id="coaImportNote" maxlength="300" placeholder="What this revision is for" autocomplete="off">
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="btn btn-secondary" onclick="closeCoaImport()">Cancel</button>
+            <button type="button" class="btn btn-primary" id="coaImportSave" onclick="saveCoaImport()" disabled>Save revision</button>
+        </div>
+    </div>
+</div>
+<div class="modal-overlay" id="coaHistoryModal">
+    <div class="modal-card modal-card--vm" role="dialog" aria-labelledby="coaHistoryTitle">
+        <div class="modal-header"><h3 id="coaHistoryTitle">COA revisions</h3><button type="button" class="btn-icon" onclick="closeCoaHistory()" aria-label="Close" title="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+        <div class="modal-body" id="coaHistoryBody"></div>
+        <div class="form-actions"><button type="button" class="btn btn-secondary" onclick="closeCoaHistory()">Close</button></div>
+    </div>
+</div>
+
 <!-- ===== IMPLEMENT MODAL ===== -->
 <div class="modal-overlay" id="implementModal">
     <div class="modal-card modal-card--wide">
@@ -3292,7 +3396,11 @@
                 <fieldset class="form-section">
                     <legend>Chart of Account</legend>
                     <div id="implChartOfAccountsList" class="coa-list"></div>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="addChartOfAccountRow()">
+                    <div id="implCoaPicker" hidden>
+                        <input type="search" class="form-input" id="implCoaSearch" aria-label="Search the COA list" placeholder="Search the COA by code or activity, e.g. harrowing" autocomplete="off" oninput="renderCoaChoices()" onkeydown="coaSearchKey(event)">
+                        <div class="coa-results" id="implCoaResults" hidden></div>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="implCoaAddBtn" onclick="addChartOfAccountRow()">
                         <i class="fas fa-plus"></i> Add Chart of Account
                     </button>
                 </fieldset>
@@ -5416,6 +5524,7 @@
 <script src="script.js"></script>
 <script src="js/units-edit.js" data-part="units-edit"></script>
 <script src="js/implements.js" data-part="implements"></script>
+<script src="js/coa.js" data-part="coa"></script>
 <script src="js/damage-log.js" data-part="damage-log"></script>
 <script src="js/damage-photos.js" data-part="damage-photos"></script>
 <script src="js/unit-profile.js" data-part="unit-profile"></script>

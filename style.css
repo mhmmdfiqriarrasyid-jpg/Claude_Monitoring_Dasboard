@@ -7890,11 +7890,11 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
         gap: 10px;
         margin: 0;
     }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .page-head__actions .btn svg,
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-cardbar .btn svg,
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-filterbar .btn svg { flex: 0 0 auto; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .page-head__actions .btn i,
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-cardbar .btn i { font-size: 15px; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .page-head__actions .btn svg,
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-cardbar .btn svg,
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-filterbar .btn svg { flex: 0 0 auto; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .page-head__actions .btn i,
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-cardbar .btn i { font-size: 15px; }
 
     /* Underline tabs (F): label only, the count as a pill */
     :is(#viewInspection, #viewLicenseStock) .fp-tabbar { margin-bottom: 20px; }
@@ -8002,7 +8002,7 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
     }
 
     /* ---- Chips ---- */
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-chip {
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-chip {
         display: inline-flex;
         align-items: center;
         gap: 6px;
@@ -8040,7 +8040,7 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
     #viewInspection .ins-st--planned { background: var(--info-bg); color: var(--info-strong); }
 
     /* ---- Filter rows and card headers ---- */
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-filterbar.edit-toolbar {
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-filterbar.edit-toolbar {
         display: flex;
         flex-direction: row;
         flex-wrap: wrap;
@@ -8086,7 +8086,7 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
     .fp-cardbar__title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
     .fp-cardbar__title--stack { flex-direction: column; align-items: flex-start; gap: 0; }
     .fp-cardbar__sub { color: var(--text-secondary); font-size: 14px; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-cardbar__tools.edit-toolbar {
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-cardbar__tools.edit-toolbar {
         display: flex;
         flex-direction: row;
         flex-wrap: wrap;
@@ -8096,7 +8096,7 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
         margin: 0;
         min-width: 0;
     }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-cardbar__tools--start.edit-toolbar { justify-content: flex-start; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-cardbar__tools--start.edit-toolbar { justify-content: flex-start; }
     .fp-cardbar__tools:empty { display: none; }
     .fp-count { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
     .fp-count:empty { display: none; }
@@ -8106,9 +8106,9 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
     }
 
     /* Search field and labelled selects (F: white field with a hairline ring) */
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .edit-search { display: flex; align-items: center; min-width: 0; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .edit-search i { left: 12px; font-size: 14px; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .edit-search input {
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .edit-search { display: flex; align-items: center; min-width: 0; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .edit-search i { left: 12px; font-size: 14px; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .edit-search input {
         width: 260px;
         max-width: 100%;
         padding-left: 36px;
@@ -8155,18 +8155,18 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
         font-size: 14px;
         font-weight: 500;
     }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) input[type="checkbox"],
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) input[type="checkbox"],
     :is(#inspectionModal, #inspectionPlanModal, #licSyncModal) input[type="checkbox"],
     :is(#inspectionModal, #inspectionPlanModal) input[type="radio"] { accent-color: var(--accent); }
 
     /* ---- Tables ---- */
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-card .table-wrapper { border: 0; border-radius: 0; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table th { white-space: nowrap; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table th:first-child,
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table td:first-child { padding-left: 20px; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table th:last-child,
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table td:last-child { padding-right: 20px; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table tbody tr:last-child td { border-bottom: 0; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-card .table-wrapper { border: 0; border-radius: 0; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table th { white-space: nowrap; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table th:first-child,
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table td:first-child { padding-left: 20px; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table th:last-child,
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table td:last-child { padding-right: 20px; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table tbody tr:last-child td { border-bottom: 0; }
     /* The status list is one row per heavy unit: the page scrolls, not the
        card. Schedules and reports grow over time and scroll in their card. */
     #insStatusPanel .table-wrapper { max-height: none; }
@@ -8407,7 +8407,7 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
 
 /* Desktop sizes */
 @media screen and (min-width: 701px) {
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .page-head__actions .btn { min-height: 44px; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .page-head__actions .btn { min-height: 44px; }
     .fp-select { min-height: 40px; }
     .fp-select select, .fp-select input { min-height: 38px; padding: 0 28px 0 4px; font-size: 14px; }
     .fp-select input[type="date"] { padding-right: 4px; }
@@ -8443,8 +8443,8 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
 /* Phones */
 @media screen and (max-width: 700px) {
     #viewInspection .fp-head, #viewLicenseStock .fp-head, #viewImplements .fp-head { margin-bottom: 16px; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .page-head__actions.edit-toolbar { justify-content: flex-start; width: 100%; gap: 8px; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .page-head__actions .btn { flex: 1 1 auto; justify-content: center; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .page-head__actions.edit-toolbar { justify-content: flex-start; width: 100%; gap: 8px; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .page-head__actions .btn { flex: 1 1 auto; justify-content: center; }
 
     :is(#viewInspection, #viewLicenseStock) .fp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
     #viewInspection .fp-tile, #viewLicenseStock .fp-stock { padding: 12px 14px; gap: 4px; }
@@ -8455,32 +8455,32 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
     .fp-stock__big span { display: block; font-size: 12px; margin-top: 2px; }
 
     .fp-chip-btn { min-height: 44px; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-filterbar.edit-toolbar { gap: 10px; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-filterbar.edit-toolbar { gap: 10px; }
     .fp-filterbar__left, .fp-filterbar__right { width: 100%; margin-left: 0; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .edit-search { flex: 1 1 100%; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .edit-search input { width: 100%; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .edit-search { flex: 1 1 100%; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .edit-search input { width: 100%; }
     .fp-cardbar { padding: 14px 14px 10px; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-cardbar__tools.edit-toolbar { width: 100%; justify-content: flex-start; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-cardbar__tools.edit-toolbar { width: 100%; justify-content: flex-start; }
     .fp-select, .fp-toggle { flex: 1 1 auto; min-height: 44px; }
     .fp-select select, .fp-select input { flex: 1 1 auto; min-height: 42px; max-width: none; padding: 0 4px; }
     .fp-filterbar__right .btn, .fp-cardbar__tools .btn { flex: 1 1 auto; justify-content: center; }
 
     /* Cards: the table rows are stacked cards on phones (.table--cardable) */
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-card { overflow: visible; background: none; box-shadow: none; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-card:has(.fp-list) { background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-card .fp-cardbar,
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-card .table-card__header { padding-left: 0; padding-right: 0; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-card:has(.fp-list) .fp-cardbar { padding-left: 14px; padding-right: 14px; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table { min-width: 0 !important; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table tr {
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-card { overflow: visible; background: none; box-shadow: none; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-card:has(.fp-list) { background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-card .fp-cardbar,
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-card .table-card__header { padding-left: 0; padding-right: 0; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-card:has(.fp-list) .fp-cardbar { padding-left: 14px; padding-right: 14px; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table { min-width: 0 !important; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table tr {
         border: 0;
         border-radius: var(--radius-lg);
         box-shadow: var(--shadow);
         padding: 12px 14px;
     }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table td:first-child,
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table td:last-child { padding-left: 0; padding-right: 0; }
-    :is(#viewInspection, #viewLicenseStock, #viewImplements) .fp-table td[data-label]::before {
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table td:first-child,
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table td:last-child { padding-left: 0; padding-right: 0; }
+    :is(#viewInspection, #viewLicenseStock, #viewImplements, #viewCoa) .fp-table td[data-label]::before {
         font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 600; color: var(--text-secondary);
     }
     /* Inspection status card: the unit is the card's title */
@@ -11965,3 +11965,127 @@ tr.tw-hide { display: none !important; }
     .pt-file__name { flex-basis: 100%; }
     .pt-file__meta { flex: 1 1 0; }
 }
+
+/* ==================== COA (2.54.0, js/coa.js) ==================== */
+/* The dialogs' fields stand outside .form-group, so they get its full width here. */
+:is(#coaFormModal, #coaImportModal, #implCoaPicker) :is(.form-input, .form-select) { width: 100%; box-sizing: border-box; }
+:is(#coaFormModal, #coaImportModal) .form-label { display: block; margin-bottom: 4px; }
+/* Pick Process, Subprocess, Group in columns; the operations of that group on the right. In a
+   narrow card the columns become three selects. */
+#coaCard { container-type: inline-size; }
+.coa-picks { display: none; }
+.coa-browse { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.45fr); border-top: 1px solid var(--border); font-size: 14px; }
+.coa-cols { display: grid; grid-template-columns: 27fr 37fr 36fr; }
+.coa-col { min-width: 0; border-right: 1px solid var(--border); }
+.coa-col__head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 8px 0 12px; background: var(--surface-sunken); border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; }
+.coa-col__item { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: none; color: var(--text); font: inherit; line-height: 1.35; text-align: left; cursor: pointer; }
+.coa-col__item:hover { background: var(--surface-sunken); }
+.coa-col__item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.coa-col__item[aria-pressed="true"] { background: var(--primary-lighter); color: var(--primary); font-weight: 600; }
+.coa-col__name { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.coa-col__item small { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--text-secondary); }
+.coa-ops { min-width: 0; }
+#viewCoa #coaTable { width: 100%; min-width: 0; }
+#viewCoa #coaTable th { height: 44px; padding: 0 8px; border-bottom: 1px solid var(--border); font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--text); cursor: default; }
+#viewCoa #coaTable td { height: 44px; padding: 5px 8px; border-bottom: 1px solid var(--border); white-space: normal; }
+#viewCoa #coaTable :is(th, td):first-child { padding-left: 12px; }
+#viewCoa #coaTable th:nth-child(3), #viewCoa #coaTable .coa-use { text-align: center; }
+.coa-op { line-height: 1.35; overflow-wrap: anywhere; }
+.coa-op > div { display: flex; }
+:is(.coa-op, .coa-col__item) .coa-part__no { flex: none; }
+@media (min-width: 701px) { #viewCoa .page-head__actions { flex-wrap: nowrap; flex-direction: row; } }
+.coa-use__word { display: none; }
+.coa-cellcode .fp-chip { display: block; width: max-content; margin-top: 2px; padding: 1px 8px; font-size: 11px; }
+#viewCoa #coaTable .row-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 4px; }
+#viewCoa :is(.coa-pen, #coaTable .btn-icon) { width: 32px; height: 32px; min-width: 0; min-height: 0; flex: none; }
+@container (max-width: 980px) {
+    .coa-picks { display: grid; gap: 10px; padding: 4px 16px 16px; }
+    .coa-picks__row { display: flex; align-items: center; gap: 8px; }
+    .coa-picks__row label { flex: 0 0 84px; font-size: 14px; color: var(--text-secondary); }
+    .coa-picks__row .form-select { flex: 1 1 0; min-width: 0; min-height: 44px; }
+    #viewCoa .coa-picks .coa-pen { width: 44px; height: 44px; }
+    .coa-browse { display: block; }
+    .coa-cols { display: none; }
+}
+@container (max-width: 560px) {
+    .coa-picks { padding-inline: 0; }
+    #coaTable, #coaTable tbody { display: block; }
+    #coaTable thead { display: none; }
+    #coaTable tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; align-items: center; margin-bottom: 8px; padding: 10px 12px; }
+    #viewCoa #coaTable td, #viewCoa #coaTable td:first-child { height: auto; padding: 0; border: 0; text-align: left; }
+    #coaTable .coa-op { grid-column: 1 / 3; font-weight: 600; }
+    #coaTable .coa-cellcode { grid-column: 1; grid-row: 2; }
+    #coaTable .coa-cellcode { white-space: nowrap; }
+    #coaTable .coa-cellcode .fp-chip { display: inline-block; margin: 0 0 0 4px; }
+    #viewCoa #coaTable .coa-use { grid-column: 2; grid-row: 2; white-space: nowrap; font-size: 13px; color: var(--text-secondary); }
+    #coaTable .coa-use:has(.fp-muted) { visibility: hidden; }
+    #coaTable .coa-use__word { display: inline; }
+    #coaTable .col-actions { grid-column: 3; grid-row: 1 / 3; }
+    #viewCoa #coaTable .btn-icon { width: 40px; height: 40px; }
+}
+#coaImportSave:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 700px) {
+    #viewCoa .page-head__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+    #viewCoa .page-head__actions .btn { width: 100%; justify-content: center; }
+    .coa-note--bar { flex-wrap: wrap; }
+    .coa-note--bar .btn { width: 100%; justify-content: center; }
+}
+#viewCoa [hidden], #implementModal [hidden], #coaFormModal [hidden], #coaImportModal [hidden] { display: none !important; }
+.coa-code { font-variant-numeric: tabular-nums; letter-spacing: .02em; font-weight: 700; }
+.coa-part__no { color: var(--text-secondary); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.coa-off td:not(.col-actions) { color: var(--text-secondary); }
+.coa-none { text-align: center; padding: 24px; color: var(--text-secondary); }
+.coa-empty { text-align: center; padding: 48px 20px; }
+.coa-empty h2 { font-size: 18px; margin: 0 0 6px; }
+.coa-empty p { color: var(--text-secondary); font-size: 14px; max-width: 60ch; margin: 0 auto 16px; }
+.coa-note { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; margin: 0 0 14px; font-size: 14px; line-height: 1.45;
+    border-radius: var(--radius); background: var(--info-bg); color: var(--info-strong); }
+.coa-note > i { margin-top: 3px; }
+.coa-note > span { flex: 1 1 0; min-width: 0; }
+.coa-note--warn { background: var(--warning-bg); color: var(--warning-strong); }
+.coa-note--bad { background: var(--danger-bg); color: var(--danger-strong); }
+.coa-note--bar { align-items: center; }
+.coa-note--bar > i { margin-top: 0; }
+.coa-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; margin: 0 0 14px; cursor: pointer; }
+.coa-check input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--primary); }
+.coa-legacy { margin: 0 0 16px; border-radius: var(--radius); background: var(--warning-bg); color: var(--warning-strong); font-size: 14px; }
+.coa-legacy summary, .coa-diff summary { cursor: pointer; padding: 10px 12px; font-weight: 600; }
+.coa-legacy ul { list-style: none; margin: 0; padding: 0 12px 10px; max-height: 260px; overflow-y: auto; }
+.coa-legacy li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--warning-border, #FEDF89); }
+.coa-legacy__name { flex: 1 1 0; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.coa-legacy__name small { display: block; color: var(--text-secondary); }
+.coa-diff { border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 12px; font-size: 14px; }
+.coa-diff__n { margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: var(--neutral-tint); font-size: 12px; }
+.coa-diff__list { list-style: none; margin: 0 0 12px; padding: 0 12px; max-height: 240px; overflow-y: auto; font-size: 14px; }
+.coa-diff .coa-diff__list { margin: 0; }
+.coa-diff__list li { padding: 7px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.coa-diff__list small, .coa-pick small, .coa-choice small { color: var(--text-secondary); }
+.coa-diff__list i { font-size: 11px; color: var(--text-secondary); margin: 0 4px; }
+.coa-file { margin: 0 0 14px; font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.coa-form__help { margin: 0 0 14px; font-size: 14px; color: var(--text-secondary); }
+.coa-form__row { margin: 0 0 14px; }
+.coa-form__row .form-label { display: block; margin-bottom: 4px; }
+.coa-form__new { display: flex; gap: 8px; }
+.coa-form__row .form-select + .coa-form__new { margin-top: 8px; }
+.coa-form__new .form-input { min-width: 0; flex: 1 1 0; }
+.coa-form__new .coa-form__no { flex: 0 0 72px; text-align: center; font-variant-numeric: tabular-nums; }
+.coa-form__hint { color: var(--text-secondary); font-size: 13px; }
+.coa-form__out { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-sunken); font-size: 14px; }
+.coa-form__out .coa-code { font-size: 18px; }
+.coa-form__out small { color: var(--text-secondary); font-size: 13px; }
+.coa-hist { list-style: none; margin: 0; padding: 0; }
+.coa-hist__item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.coa-hist__item:first-child { border-top: 0; padding-top: 0; }
+.coa-hist__text { flex: 1 1 0; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.coa-hist__note { display: block; margin: 2px 0; }
+.coa-hist__text small { color: var(--text-secondary); font-size: 13px; }
+.coa-hist__act { display: flex; gap: 6px; }
+.coa-pick { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+.coa-pick__text { flex: 1 1 0; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.coa-pick small, .coa-choice small { display: block; font-size: 13px; }
+.coa-pick .fp-chip, .coa-diff .fp-chip, .coa-hist .fp-chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.coa-results { margin-top: 6px; max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.coa-choice { display: block; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.coa-choice:last-child { border-bottom: 0; }
+.coa-choice:hover, .coa-choice:focus-visible { background: var(--primary-lighter); outline: none; }
+.coa-choice__more { margin: 0; padding: 10px; font-size: 13px; color: var(--text-secondary); }

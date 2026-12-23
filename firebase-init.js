@@ -750,6 +750,7 @@ const ROLES_COL = 'roles';
 const HISTORY_COL = 'history';
 const USER_CATEGORIES_COL = 'userCategories';
 const MASTER_LISTS_COL = 'masterLists';
+const COA_COL = 'coaRevisions';          // 2.54.0: append-only, one document per COA revision
 const PADDOCKS_COL = 'paddocks';         // 2.10.0: one paddock list per company
 const LICENSE_REQ_COL = 'licenseRequirements';
 const DAMAGE_COMPONENTS_COL = 'damageComponents';
@@ -2126,6 +2127,25 @@ window.cloud = {
                 if (errorCallback) errorCallback(err);
             }
         );
+    },
+    // ---- COA (2.54.0): coaRevisions/{n}, a complete list per revision ----
+    // Never changed or deleted (firestore.rules). The transaction refuses a
+    // number that someone else took first; it needs a connection by design.
+    async saveCoaRevision(rec) {
+        const ref = doc(db, COA_COL, String(rec.rev));
+        await runTransaction(db, async tx => {
+            if ((await tx.get(ref)).exists()) throw Object.assign(new Error('revision exists'), { code: 'coa/conflict' });
+            tx.set(ref, rec);
+        });
+    },
+    subscribeCoa(callback, errorCallback) {
+        return onSnapshot(query(collection(db, COA_COL), orderBy('rev', 'desc'), limit(1)),
+            snap => callback(snap.docs.length ? snap.docs[0].data() : null),
+            err => { console.error('[cloud] COA subscription error:', err); if (errorCallback) errorCallback(err); });
+    },
+    async listCoaRevisions() {
+        const snap = await getDocs(query(collection(db, COA_COL), orderBy('rev', 'desc'), limit(100)));
+        return snap.docs.map(d => d.data());
     },
     subscribeMasterLists(callback, errorCallback) {
         return onSnapshot(

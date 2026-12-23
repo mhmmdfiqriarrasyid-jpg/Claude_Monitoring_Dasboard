@@ -978,6 +978,7 @@ function setupEventListeners() {
 // The value is a function NAME, not the function: most of these are defined
 // further down this file and would be undefined at this point.
 const MODAL_CLOSERS = {
+    coaFormModal: 'closeCoaForm', coaImportModal: 'closeCoaImport', coaHistoryModal: 'closeCoaHistory',   // 2.54.0
     bastImportModal: 'closeBastImport', bastFormModal: 'closeBastForm',   // 2.46.0
     devReturnModal: 'closeDeviceReturn',                                  // 2.47.0
     unitModal:            'closeModal',
@@ -2248,6 +2249,8 @@ function navigateTo(view) {
     if (bastView) bastView.style.display = (view === 'bast') ? 'block' : 'none';
     const toolsView = document.getElementById('viewTools');
     if (toolsView) toolsView.style.display = (view === 'tools') ? 'block' : 'none';
+    const coaView = document.getElementById('viewCoa');
+    if (coaView) coaView.style.display = (view === 'coa') ? 'block' : 'none';
 
     const changed = currentView !== view;
     currentView = view;
@@ -2326,6 +2329,7 @@ function navigateTo(view) {
     if (view === 'calendar' && typeof renderCalendarView === 'function') renderCalendarView();
     if (view === 'models3d' && typeof renderModels3dView === 'function') renderModels3dView();
     if (view === 'bast' && typeof renderBastView === 'function') renderBastView();
+    if (view === 'coa' && typeof renderCoaView === 'function') renderCoaView();   // 2.54.0: js/coa.js
     if (view === 'tools' && typeof renderPdfToolsView === 'function') renderPdfToolsView();   // 2.53.0: js/pdf-tools.js
     if (typeof twRefresh === 'function') twRefresh();   // 2.42.0: long lists measured once their page shows
 
@@ -6784,6 +6788,7 @@ function applyCloudImplementsSnapshot(items) {
             renderImplementsTable();
         } else {
             updateImplementCount();
+            if (currentView === 'coa' && typeof renderCoaView === 'function') renderCoaView();
         }
     } finally {
         suppressCloudWrites = false;
@@ -7492,6 +7497,12 @@ function initCloudSync() {
                 err => console.warn('[cloud] paddocks offline:', err && err.code)
             );
         }
+        if (window.cloud.subscribeCoa && typeof applyCoaSnapshot === 'function') {
+            cloudCoaUnsub = window.cloud.subscribeCoa(
+                applyCoaSnapshot,
+                err => console.warn('[cloud] COA offline:', err && err.code)
+            );
+        }
         if (window.cloud.subscribeMasterLists) {
             cloudMasterListsUnsub = window.cloud.subscribeMasterLists(
                 applyMasterListsSnapshot,
@@ -7664,6 +7675,7 @@ function tearDownCloudSync(opts) {
     if (cloudMasterListsUnsub) { try { cloudMasterListsUnsub(); } catch (_) {} cloudMasterListsUnsub = null; }
     if (cloudPaddocksUnsub) { try { cloudPaddocksUnsub(); } catch (_) {} cloudPaddocksUnsub = null; }
     paddockLists = [];
+    if (typeof stopCoa === 'function') stopCoa();
     if (cloudLicenseReqUnsub) { try { cloudLicenseReqUnsub(); } catch (_) {} cloudLicenseReqUnsub = null; }
     // What was typed belongs to the account that typed it.
     if (!sameUser && typeof clearUnsent === 'function') clearUnsent();
@@ -8677,6 +8689,7 @@ const ACCESS_AREAS = [
 const VIEW_AREAS = {
     editUnits:    ['editUnits'],
     implements:   ['implements'],
+    coa:          ['implements'],   // 2.54.0: read with Implements; only the owner revises
     damage:       ['damage'],
     licenseStock: ['licenseStock'],
     team:         ['teamShift', 'teamLog', 'teamMembers', 'teamLogApprove'],

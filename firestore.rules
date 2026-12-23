@@ -227,6 +227,38 @@ service cloud.firestore {
         && request.resource.data.get('items', null) is list
         && request.resource.data.get('items', []).size() <= 3000;
     }
+    // ---- COA (2.54.0): one complete list per revision, append-only ----
+    // Document id = revision number, 1, 2, 3 … without gaps; the highest is in
+    // use. Every code is 9 digits, no code twice, and a code of the previous
+    // revision never disappears (it moves to inactive). Only the owner revises.
+    function coaCodes(d) { return d.active.concat(d.inactive); }
+    // The split is compared with the list itself: join() alone would let numbers through as text.
+    function coaListOk(l) {
+      return l is list && l.size() <= 3000
+        && (l.size() == 0 || (l.join(',').matches('[0-9]{9}(,[0-9]{9})*') && l.toSet().hasAll(l.join(',').split(','))));
+    }
+    function coaRevOk(d) {
+      return d.keys().hasOnly(['rev', 'active', 'inactive', 'names', 'note', 'source', 'at', 'byUid', 'byEmail', 'byName', 'summary'])
+        && coaListOk(d.active) && coaListOk(d.inactive)
+        && coaCodes(d).size() > 0 && coaCodes(d).toSet().size() == coaCodes(d).size()
+        && d.names is map && d.names.keys().hasOnly(['p', 's', 'g', 'o'])
+        && d.names.p is map && d.names.s is map && d.names.g is map && d.names.o is map
+        && d.note is string && d.note.size() > 0 && d.note.size() <= 300
+        && d.source in ['import', 'form'] && d.at is int && d.summary is map
+        && d.byUid == request.auth.uid && d.byEmail == request.auth.token.email
+        && d.byName is string && d.byName.size() <= 120;
+    }
+    function coaFollows(d) {
+      return d.rev == 1
+        || coaCodes(d).toSet().hasAll(coaCodes(get(/databases/$(database)/documents/coaRevisions/$(string(d.rev - 1))).data));
+    }
+    match /coaRevisions/{rev} {
+      allow read: if isActive();
+      allow create: if isOwner()
+        && request.resource.data.rev is int && request.resource.data.rev >= 1 && string(request.resource.data.rev) == rev
+        && coaRevOk(request.resource.data) && coaFollows(request.resource.data);
+      allow update, delete: if false;
+    }
     match /masterLists/{kind} {
       allow read: if isActive();
       allow delete: if canEditMasterList(kind);

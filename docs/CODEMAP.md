@@ -16,7 +16,7 @@ kalau ada script di `index.html` yang tidak disebut di sini.
 2. `js/version.js` — `APP_VERSION` + penanda bagian termuat (`__otPartLoaded`)
 3. `script.js` — inti
 4. `js/*.js` (classic script, `data-part`, satu scope global) dalam urutan:
-   units-edit, implements, damage-log, damage-photos, unit-profile, license-stock, team, shifts,
+   units-edit, implements, coa, damage-log, damage-photos, unit-profile, license-stock, team, shifts,
    team-members, work-logs, report-calendar, leave, warehouse, learning, purchase, devices, vehicles,
    stock, decisions, recap, inspections, data-quality, master-lists, datacheck, paddocks,
    license-plan, offline-queue, pdf-tools, **boot** (harus terakhir dari parts)
@@ -36,6 +36,7 @@ Lainnya: `models3d-viewer.js` (di-`import()` oleh models3d.js), `models3d-frame.
 | Fleet units (`editUnits`): tabel unit, inline edit, bulk edit, import CSV, column views | `js/units-edit.js` | grup unit (Pertanian/Alat Berat): script.js "UNIT GROUPS" (~428) |
 | Profil unit + cari unit global | `js/unit-profile.js` | |
 | Implements (`implements`) | `js/implements.js` | |
+| COA (`coa`): master kode 9 digit, impor Excel, riwayat revisi; pilihan COA di form Implements | `js/coa.js` | revisi hanya Super Admin; kolom implement tetap `chartOfAccounts` (teks lama = "old format", tidak dikonversi) |
 | Kerusakan / damage (`damage`) + foto before/after | `js/damage-log.js`, `js/damage-photos.js` (termasuk ekspor ZIP) | |
 | Stok lisensi (`licenseStock`) | `js/license-stock.js` | rencana beli: `js/license-plan.js` |
 | Tim (`team`): anggota, shift, log kerja harian, kalender laporan, izin/sakit | `js/team.js`, `js/team-members.js`, `js/shifts.js`, `js/work-logs.js`, `js/report-calendar.js`, `js/leave.js` | |
@@ -83,7 +84,7 @@ pindah ke `js/`, pindahkan barisnya dari tabel ini ke tabel §2.
 - **Jembatan**: `firebase-init.js` → `window.cloud.*` (save/subscribe/delete per koleksi). Konstanta
   nama koleksi ada di blok `const *_COL = …` (~baris 742). Tulis dari UI lewat `cloudWrite()` (script.js).
 - **Koleksi Firestore**: `units`, `implements`, `damageRecords`, `licenseStock`, `licenseRequirements`,
-  `users`, `roles`, `history`, `userCategories`, `masterLists`, `paddocks`, `damageComponents`,
+  `users`, `roles`, `history`, `userCategories`, `masterLists`, `coaRevisions` (2.54.0, append-only: id = nomor revisi, isi = daftar lengkap), `paddocks`, `damageComponents`,
   `devices`, `stockItems`, `vehicles`, `fuelLogs`, `bast` (+ `bastKeys`, `bastSeq`), `purchaseRequests`,
   `learningItems`, `learningFiles`, `learningViews`, `projects`, `otJobs`, `tickets`, `ticketStaff`,
   `teamMembers`, `shifts`, `workLogs`, `leaveRequests`, `inspectionPlans`, `inspections`, `agriFacts`,
