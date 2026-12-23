@@ -560,6 +560,36 @@ async function check(name, p, expectOk) {
     await check('paddock: items harus daftar', setDoc(doc(PTM, 'paddocks', 'y'), { id: 'y', company: 'PT. Y', items: 'JAGF' }), false);
     await check('paddock: lebih dari 3000 DITOLAK', setDoc(doc(PTM, 'paddocks', 'z'), { id: 'z', company: 'PT. Z', items: Array.from({ length: 3001 }, (_, i) => ({ pid: 'P-' + i })) }), false);
     await check('paddock: pengelola menghapus daftar', deleteDoc(doc(PTM, 'paddocks', PDL.id)), true);
+
+    // ---------- COA (2.54.0): revisi append-only, hanya owner ----------
+    const coaOwn = as('owner');
+    const COA = (rev, over) => ({ rev, active: ['010101101', '010101102'], inactive: [], names: { p: { '01': 'Sugarcane' }, s: {}, g: {}, o: {} },
+        note: 'awal', source: 'import', at: 1, byUid: 'owner', byEmail: 'owner@x.id', byName: 'O', summary: { added: 2 }, ...over });
+    const coaSet = (db, id, d) => setDoc(doc(db, 'coaRevisions', id), d);
+    await check('coa: bukan owner DITOLAK', coaSet(as('writer'), '1', COA(1, { byUid: 'writer', byEmail: 'writer@x.id' })), false);
+    await check('coa: revisi 2 tanpa revisi 1 DITOLAK', coaSet(coaOwn, '2', COA(2)), false);
+    await check('coa: kode 8 digit DITOLAK', coaSet(coaOwn, '1', COA(1, { active: ['10101101'] })), false);
+    await check('coa: kode angka DITOLAK', coaSet(coaOwn, '1', COA(1, { active: [101011010] })), false);
+    await check('coa: kode berkoma DITOLAK', coaSet(coaOwn, '1', COA(1, { active: ['010101101,010101102'], inactive: ['010101102'] })), false);
+    await check('coa: kode ganda DITOLAK', coaSet(coaOwn, '1', COA(1, { inactive: ['010101101'] })), false);
+    await check('coa: tanpa catatan DITOLAK', coaSet(coaOwn, '1', COA(1, { note: '' })), false);
+    await check('coa: atas nama orang lain DITOLAK', coaSet(coaOwn, '1', COA(1, { byUid: 'writer', byEmail: 'writer@x.id' })), false);
+    await check('coa: id harus sama dengan nomor revisi', coaSet(coaOwn, '01', COA(1)), false);
+    await check('coa: owner membuat revisi 1', coaSet(coaOwn, '1', COA(1)), true);
+    await check('coa: revisi 2 yang membuang kode DITOLAK', coaSet(coaOwn, '2', COA(2, { active: ['010101101'] })), false);
+    await check('coa: revisi 2, kode dinonaktifkan', coaSet(coaOwn, '2', COA(2, { active: ['010101101'], inactive: ['010101102'] })), true);
+    await check('coa: revisi lama tidak bisa ditimpa', coaSet(coaOwn, '1', COA(1, { note: 'ubah' })), false);
+    await check('coa: revisi tidak bisa dihapus', deleteDoc(doc(coaOwn, 'coaRevisions', '1')), false);
+    const coaBig = Array.from({ length: 3000 }, (_, i) => String(10000000 + i).padStart(9, '0'));
+    await check('coa: 3000 kode tersimpan', coaSet(coaOwn, '3', COA(3, { active: coaBig, inactive: ['010101101', '010101102'] })), true);
+    await check('coa: 3000 kode, revisi berikutnya', coaSet(coaOwn, '4', COA(4, { active: coaBig, inactive: ['010101101', '010101102'] })), true);
+    // Cara aplikasi menyimpan (firebase-init.js saveCoaRevision): transaksi, nomor yang sudah dipakai ditolak.
+    const { runTransaction, limit } = require('firebase/firestore');
+    const coaTx = n => runTransaction(coaOwn, async tx => { const r = doc(coaOwn, 'coaRevisions', String(n)); if ((await tx.get(r)).exists()) throw new Error('conflict'); tx.set(r, COA(n, { active: coaBig, inactive: ['010101101', '010101102'] })); });
+    await check('coa: simpan lewat transaksi', coaTx(5), true);
+    const coaLast = await getDocs(query(collection(as('writer'), 'coaRevisions'), orderBy('rev', 'desc'), limit(1)));
+    T.push({ name: 'coa: revisi terbaru terbaca pertama', pass: coaLast.docs[0].data().rev === 5 });
+    await check('coa: akun aktif membaca', getDocs(collection(as('writer'), 'coaRevisions')), true);
     await check('Job Types: pengelola anggota menyimpan daftar', setDoc(doc(PTM, 'masterLists', 'jobType'), { id: 'jobType', values: ['Tillage'] }), true);
     await check('Job Types: penulis laporan saja DITOLAK', setDoc(doc(as('writer'), 'masterLists', 'jobType'), { id: 'jobType', values: ['X'] }), false);
     await check('laporan: baris paddock (jobs) boleh disimpan', setDoc(doc(as('writer'), 'workLogs', 'wl_jobs'), { id: 'wl_jobs', task: 'olah', approval: 'pending',

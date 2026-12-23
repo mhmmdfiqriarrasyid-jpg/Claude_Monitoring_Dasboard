@@ -28,6 +28,12 @@ function generateImplementId() {
 function renderChartOfAccountsInputs(values) {
     const container = document.getElementById('implChartOfAccountsList');
     if (!container) return;
+    // 2.54.0: with a COA list the codes are picked from it (js/coa.js); without one, typed as before.
+    const pick = typeof coaReady === 'function' && coaReady();
+    container.dataset.mode = pick ? 'pick' : 'text';
+    document.getElementById('implCoaPicker').hidden = !pick;
+    document.getElementById('implCoaAddBtn').hidden = pick;
+    if (pick) { renderCoaPicker(values); return; }
     const list = (Array.isArray(values) && values.length) ? values : [''];
     container.innerHTML = list.map(v => `
         <div class="coa-row">
@@ -65,6 +71,7 @@ function removeChartOfAccountRow(btn) {
 }
 
 function collectChartOfAccounts() {
+    if (document.getElementById('implChartOfAccountsList')?.dataset.mode === 'pick') return _coaPick.slice();
     return Array.from(document.querySelectorAll('#implChartOfAccountsList .coa-input'))
         .map(i => i.value.trim())
         .filter(Boolean);
@@ -401,6 +408,7 @@ function populateImplementTypeFilter() {
 
 // ---- Render ----
 function renderImplementsTable() {
+    if (currentView === 'coa' && typeof renderCoaView === 'function') renderCoaView();
     updateImplementCount();
     renderImplementUseTiles();
     if (!_implOwnEdit) renderImplementOwned();   // typed counts survive a redraw
@@ -439,7 +447,7 @@ function renderImplementsTable() {
     }
 
     tbody.innerHTML = rows.map((d, i) => {
-        const coaList = Array.isArray(d.chartOfAccounts) ? d.chartOfAccounts.filter(Boolean) : [];
+        const coaList = (Array.isArray(d.chartOfAccounts) ? d.chartOfAccounts.filter(Boolean) : []).map(coaText);
         let coaCell;
         if (!coaList.length) {
             coaCell = '<span style="color:var(--text-light);font-size:11px">—</span>';
@@ -559,6 +567,11 @@ function saveImplement(event) {
         const el = document.getElementById(f.inputId);
         data[f.key] = el ? el.value.trim() : '';
     });
+    if (document.getElementById('implChartOfAccountsList')?.dataset.mode === 'pick' && document.getElementById('implCoaSearch').value.trim()) {
+        showToast('Pick the Chart of Account from the results, or clear the search', 'warning');
+        document.getElementById('implCoaSearch').focus();
+        return;
+    }
     data.chartOfAccounts = collectChartOfAccounts();
     data.owned = collectImplementOwned();
     {
@@ -725,7 +738,7 @@ async function exportImplementsCSV() {
     const rows = globalImplements.map((d, i) => [
         i + 1,
         ...IMPLEMENT_FIELDS.map(f => d[f.key] || ''),
-        (Array.isArray(d.chartOfAccounts) ? d.chartOfAccounts.filter(Boolean) : []).join('; '),
+        (Array.isArray(d.chartOfAccounts) ? d.chartOfAccounts.filter(Boolean) : []).map(coaText).join('; '),
         ...sites.map(s => ownedOf(d, s))
     ]);
     if (!await exportXlsx(otFileName('Implements'), headers, rows, 'Implements', { area: 'Implements' })) return;
@@ -738,7 +751,7 @@ function downloadImplementTemplate() {
     // One example row (No is ignored on import).
     const sample = [1, 'JNR Leopard E 10.0', 'John Deere', 'Scooping', 'IMP-001', '0 m', '1.2 m', '0.8 m',
         'Tillage', '3', 'Center', 'Manual', 'Drawbar', 'iGrade',
-        '159361_Scooping; 159201_Offset Harrow'];
+        coaReady() ? coaCurrent.active.slice(0, 2).map(coaText).join('; ') : '159361_Scooping; 159201_Offset Harrow'];
     return exportXlsx('OT_Template_Implements-Import.xlsx', headers, [sample], 'Implements', { area: 'Implements (import template)', rows: 0 });
 }
 
@@ -754,6 +767,7 @@ function handleImplementCSVImport(file) {
             let rejected = 0;
             let duplicates = 0;
             let badBrand = 0;
+            let oldCoa = 0;   // rows whose COA is not in the COA list: kept as text, marked old format
             // Profile name + code identify an implement. Without this,
             // re-importing an export doubled the whole list.
             const implKey = o => `${String(o.profileName || '').trim().toLowerCase()}|${String(o.code || '').trim().toLowerCase()}`;
@@ -772,7 +786,8 @@ function handleImplementCSVImport(file) {
                 if (seenImpl.has(implKey(obj))) { duplicates++; return; }
                 seenImpl.add(implKey(obj));
                 const coaRaw = (getValAny(row, ['Chart of Account', 'Chart of Accounts', 'COA']) || '').toString();
-                obj.chartOfAccounts = coaRaw.split(/[;\n]/).map(s => s.trim()).filter(Boolean);
+                obj.chartOfAccounts = [...new Set(coaRaw.split(/[;\n]/).map(s => s.trim()).filter(Boolean).map(s => coaCodeOf(s) || s))];
+                if (coaReady() && obj.chartOfAccounts.some(c => !coaHas(c))) oldCoa++;
                 obj.createdAt = Date.now();
                 obj.updatedAt = Date.now();
                 added.push(obj);
@@ -805,7 +820,8 @@ function handleImplementCSVImport(file) {
             showLoading(false);
             const msg = `Implement import: ${added.length} added` + (rejected ? `, ${rejected} skipped (Profile Name empty)` : '')
                 + (duplicates ? `, ${duplicates} skipped (Profile Name + Code already exist)` : '')
-                + (badBrand ? `, ${badBrand} skipped (brand not in the Brand list)` : '');
+                + (badBrand ? `, ${badBrand} skipped (brand not in the Brand list)` : '')
+                + (oldCoa ? `, ${oldCoa} with a COA that is not in the COA list (kept as old format)` : '');
             showToast(msg, added.length ? 'success' : 'warning');
         },
         error: err => {

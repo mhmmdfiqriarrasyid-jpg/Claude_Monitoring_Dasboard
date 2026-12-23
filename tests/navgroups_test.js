@@ -44,7 +44,7 @@ const { launch, BASE_URL } = require('./_env');
         // =============== susunan ===============
         t('owner: semua grup', shownGroups(), ['(top)', 'Fleet', 'Operations', 'Admin']);
         t('atas: Dashboard dan Decision inbox', links('(top)'), ['Dashboard', 'Decision inbox']);
-        t('Fleet: satu tautan per halaman', links('Fleet'), ['Units', 'Implements', 'Damage', 'Inspection', 'Licenses']);
+        t('Fleet: satu tautan per halaman', links('Fleet'), ['Units', 'Implements', 'COA', 'Damage', 'Inspection', 'Licenses']);
         t('Operations: Team, Warehouse, Purchase Requests, Projects & Jobs dan Learning Center', links('Operations'), ['Team', 'Warehouse', 'BAST', 'Purchase Requests', 'Tickets', 'Projects & Jobs', 'Reports', 'Calendar', 'Learning Center', '3D Models', 'PDF Tools']);
         t('Admin: Users, Master lists, Notifications, Error log, Export log dan History', links('Admin'), ['Users', 'Master lists', 'Notifications', 'Error log', 'Export log', 'History']);
         t('tidak ada lagi tautan per kelompok', document.querySelectorAll('.sidebar [data-group]').length, 0);
@@ -91,7 +91,7 @@ const { launch, BASE_URL } = require('./_env');
         t('bar bawah: hanya Home dan More', bar(), ['Home', 'More']);
         t('tanpa akses Decision inbox: lonceng tersembunyi', bell().hidden, true);
         as({ role: 'staff', access: { implements: 'edit', licenseStock: 'view' } });
-        t('staf pertanian: Implements dan Licenses, tanpa Inspection', links('Fleet'), ['Implements', 'Licenses']);
+        t('staf pertanian: Implements dan Licenses, tanpa Inspection', links('Fleet'), ['Implements', 'COA', 'Licenses']);
         t('dan dashboard-nya pertanian', effectiveDashGroup(), 'tractor');
         as({ role: 'khl', access: { teamLog: 'edit' } });
         t('akun Tim saja: Dashboard + Team, tanpa Fleet/Admin', [shownGroups(), links('(top)'), links('Operations')], [['(top)', 'Operations'], ['Dashboard'], ['Team', 'Tickets', 'Learning Center', '3D Models', 'PDF Tools']]);
@@ -106,14 +106,14 @@ const { launch, BASE_URL } = require('./_env');
         as({ role: 'staff', access: { editUnits: 'view', damage: 'view', implements: 'edit', licenseStock: 'view', inspection: 'edit', unitScope: 'heavy' } });
         t('alat berat saja: Implements & Licenses tertutup, Inspection terbuka', links('Fleet'), ['Units', 'Damage', 'Inspection']);
         as({ role: 'staff', access: { editUnits: 'view', implements: 'edit', inspection: 'edit', unitScope: 'tractor' } });
-        t('pertanian saja: Inspection tertutup', links('Fleet'), ['Units', 'Implements']);
+        t('pertanian saja: Inspection tertutup', links('Fleet'), ['Units', 'Implements', 'COA']);
         t('pertanian saja: tidak ada pilihan kelompok di menu', document.querySelectorAll('.sidebar [data-group], .bottom-nav [data-group]').length, 0);
 
         // =============== armada satu kelompok ===============
         as({ role: 'owner' });
         globalData = [globalData[0]]; saveToStorage(globalData); onDataLoaded();
         t('tanpa alat berat: menu tetap satu Dashboard', [...document.querySelectorAll('.nav__link[data-view="dashboard"]')].length, 1);
-        t('Units dan Inspection tetap ada untuk owner (menambah unit pertama)', links('Fleet'), ['Units', 'Implements', 'Damage', 'Inspection', 'Licenses']);
+        t('Units dan Inspection tetap ada untuk owner (menambah unit pertama)', links('Fleet'), ['Units', 'Implements', 'COA', 'Damage', 'Inspection', 'Licenses']);
 
         window.__T = T;
     } catch (e) { window.__T = [{ n: 'EXCEPTION ' + e.message + ' ' + e.stack, pass: false }]; } })();` });
