@@ -30,6 +30,7 @@ let _coaViewing = null;              // an old revision opened from the history
 let _coaHistory = [];
 let _coaImport = null;               // { file, next, diff, … } waiting to be saved
 let _coaFormCode = '';               // the code being renamed, '' = a new code
+let _coaSel = ['', '', ''];          // the process, subprocess and group picked on the page (prefixes)
 let _coaSaving = false;
 
 function coaKeys(code) { return { p: code.slice(0, 2), s: code.slice(0, 4), g: code.slice(0, 6), o: code.slice(6) }; }
@@ -62,7 +63,7 @@ function applyCoaSnapshot(d) {
 }
 function stopCoa() {
     if (cloudCoaUnsub) { try { cloudCoaUnsub(); } catch (_) {} cloudCoaUnsub = null; }
-    coaCurrent = null; _coaViewing = null; _coaHistory = []; _coaImport = null;
+    coaCurrent = null; _coaViewing = null; _coaHistory = []; _coaImport = null; _coaSel = ['', '', ''];
 }
 
 // ---- Page ----
@@ -89,16 +90,6 @@ function renderCoaView() {
     if (_coaViewing) document.getElementById('coaOldRevText').textContent = `You are looking at revision ${rev.rev}${rev.note ? ` (${rev.note})` : ''}. The list in use is revision ${coaCurrent ? coaCurrent.rev : '—'}.`;
     _renderCoaLegacy();
     if (!has) return;
-    const fill = (id, all, opts) => {
-        const el = document.getElementById(id), v = el.value;
-        el.innerHTML = `<option value="">${all}</option>` + opts.map(([k, l]) => `<option value="${escapeHtml(k)}">${escapeHtml(l)}</option>`).join('');
-        el.value = opts.some(o => o[0] === v) ? v : '';
-    };
-    const sorted = o => Object.keys(o).sort();
-    fill('coaSubFilter', 'All subprocesses', sorted(rev.names.s).map(k => [k, `${k.slice(2)} ${rev.names.s[k]}`]));
-    const sub = document.getElementById('coaSubFilter').value;
-    fill('coaGroupFilter', 'All groups', sorted(rev.names.g).filter(k => !sub || k.startsWith(sub))
-        .map(k => [k, sub ? `${k.slice(4)} ${rev.names.g[k]}` : `${k.slice(2, 4)}.${k.slice(4)} ${rev.names.g[k]}`]));
     renderCoaRows();
 }
 // Implements that still carry text from before the list: a to-do for whoever edits implements.
@@ -119,36 +110,54 @@ function _coaSearchHit(rev, code, q) {
     const hay = `${code} ${COA_LEVELS.map(l => coaName(rev, code, l.key)).join(' ')}`.toLowerCase();
     return q.split(/\s+/).every(w => hay.includes(w));
 }
+// Three columns to pick from, then the operations of the picked group. Search and status narrow all
+// of them; a pick that is no longer there falls back to the first one that is.
 function renderCoaRows() {
     const rev = _coaViewing || coaCurrent;
     if (!rev) return;
-    const val = id => document.getElementById(id).value;
-    const q = val('coaSearch').toLowerCase().trim(), prefix = val('coaGroupFilter') || val('coaSubFilter'), st = val('coaStatusFilter');
+    const q = document.getElementById('coaSearch').value.toLowerCase().trim(), st = document.getElementById('coaStatusFilter').value;
     const off = new Set(rev.inactive);
     const all = (st === 'active' ? rev.active : st === 'inactive' ? rev.inactive : rev.active.concat(rev.inactive)).slice().sort();
-    const rows = all.filter(c => c.startsWith(prefix) && _coaSearchHit(rev, c, q));
-    document.getElementById('coaCount').textContent = `${rows.length} code${rows.length === 1 ? '' : 's'}`;
+    const hits = all.filter(c => _coaSearchHit(rev, c, q));
+    document.getElementById('coaCount').textContent = `${hits.length} code${hits.length === 1 ? '' : 's'}`;
     const use = coaUsage(), edit = isOwner() && !_coaViewing;
-    // The parts in the order of the COA Excel, each under its own heading with No and Name. A list
-    // with one process names it above the table instead of on every row. On a phone (cards) the
-    // number cells hide and the name carries its number.
-    const procs = Object.keys(rev.names.p);
-    document.getElementById('coaTable').classList.toggle('coa-oneproc', procs.length === 1);
-    document.getElementById('coaProcess').textContent = procs.length === 1 ? `Process ${procs[0]} ${rev.names.p[procs[0]]}` : '';
-    const part = (n, name, label) => `<td class="coa-no${label === 'Process' ? ' coa-pcol' : ''}">${n}</td><td data-label="${label}"${label === 'Process' ? ' class="coa-pcol"' : ''}><span><span class="coa-part__no">${n}</span>${escapeHtml(name)}</span></td>`;
+    document.getElementById('coaNone').hidden = !!hits.length;
+    ['coaPicks', 'coaCols'].forEach(id => { document.getElementById(id).hidden = !hits.length; });
+    document.getElementById('coaTable').hidden = !hits.length;
+    let rows = hits;
+    const cols = COA_LEVELS.slice(0, 3).map((l, i) => {
+        const count = new Map();
+        rows.forEach(c => { const k = coaKeys(c)[l.key]; count.set(k, (count.get(k) || 0) + 1); });
+        if (!count.has(_coaSel[i])) _coaSel[i] = count.size ? count.keys().next().value : '';
+        rows = rows.filter(c => c.startsWith(_coaSel[i]));
+        return { l, i, keys: [...count.keys()], count };
+    });
+    const pen = ({ l, i }) => edit && _coaSel[i] ? `<button type="button" class="btn-icon coa-pen" data-coa-pen="${l.key}" title="Rename ${escapeHtml(rev.names[l.key][_coaSel[i]] || '')}" aria-label="Rename ${l.label.toLowerCase()} ${_coaSel[i].slice(-2)}" onclick="openCoaForm('${rows[0]}', '${l.key}')"><i class="fas fa-pen" aria-hidden="true"></i></button>` : '';
+    document.getElementById('coaCols').innerHTML = cols.map(c => `<div class="coa-col" role="group" aria-label="${c.l.label}">
+        <div class="coa-col__head"><span>${c.l.label}</span>${pen(c)}</div>${c.keys.map(k => `
+        <button type="button" class="coa-col__item" data-coa-key="${k}" aria-pressed="${k === _coaSel[c.i]}" onclick="pickCoa(${c.i}, '${k}')"><span class="coa-part__no">${k.slice(-2)}</span><span class="coa-col__name">${escapeHtml(rev.names[c.l.key][k] || '')}</span><small>${c.count.get(k)}</small></button>`).join('')}</div>`).join('');
+    document.getElementById('coaPicks').innerHTML = cols.map(c => `<div class="coa-picks__row"><label for="coaSel_${c.l.key}">${c.l.label}</label>
+        <select class="form-select" id="coaSel_${c.l.key}" onchange="pickCoa(${c.i}, this.value)">${c.keys.map(k => `<option value="${k}"${k === _coaSel[c.i] ? ' selected' : ''}>${k.slice(-2)} ${escapeHtml(rev.names[c.l.key][k] || '')}</option>`).join('')}</select>${pen(c)}</div>`).join('');
     document.getElementById('coaBody').innerHTML = rows.map(c => {
-        const n = coaParts(c), on = !off.has(c);
+        const on = !off.has(c), n = use.get(c);
         return `<tr class="${on ? '' : 'coa-off'}">
-            ${part(n[0], coaName(rev, c, 'p'), 'Process')}${part(n[1], coaName(rev, c, 's'), 'Subprocess')}${part(n[2], coaName(rev, c, 'g'), 'Group')}${part(n[3], coaName(rev, c, 'o'), 'Operation')}
-            <td data-label="COA" class="coa-cellcode"><span><strong class="coa-code">${c}</strong>${on ? '' : ' <span class="fp-chip fp-chip--neutral">Inactive</span>'}</span></td>
-            <td data-label="Implements">${use.get(c) || '<span class="fp-muted">—</span>'}</td>
+            <td class="coa-op"><div><span class="coa-part__no">${coaParts(c)[3]}</span><span>${escapeHtml(coaName(rev, c, 'o'))}</span></div></td>
+            <td class="coa-cellcode"><strong class="coa-code">${c}</strong>${on ? '' : ' <span class="fp-chip fp-chip--neutral">Inactive</span>'}</td>
+            <td class="coa-use">${n ? `${n}<span class="coa-use__word"> implement${n === 1 ? '' : 's'}</span>` : '<span class="fp-muted">—</span>'}</td>
             ${edit ? `<td class="col-actions"><div class="row-actions">
-                <button type="button" class="btn btn-secondary" title="Rename" aria-label="Rename ${c}" onclick="openCoaForm('${c}')"><i class="fas fa-pen" aria-hidden="true"></i></button>
-                <button type="button" class="btn btn-secondary" title="${on ? 'Deactivate' : 'Activate'}" aria-label="${on ? 'Deactivate' : 'Activate'} ${c}" onclick="toggleCoaCode('${c}')"><i class="fas ${on ? 'fa-ban' : 'fa-rotate-left'}" aria-hidden="true"></i></button>
+                <button type="button" class="btn-icon" title="Rename" aria-label="Rename ${c}" onclick="openCoaForm('${c}', 'o')"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                <button type="button" class="btn-icon" title="${on ? 'Deactivate' : 'Activate'}" aria-label="${on ? 'Deactivate' : 'Activate'} ${c}" onclick="toggleCoaCode('${c}')"><i class="fas ${on ? 'fa-ban' : 'fa-rotate-left'}" aria-hidden="true"></i></button>
             </div></td>` : ''}</tr>`;
-    }).join('') || `<tr><td colspan="11" class="coa-none">No codes match.</td></tr>`;
+    }).join('');
     document.getElementById('coaActionsHead').hidden = !edit;
-    if (typeof twRefresh === 'function') twRefresh();
+}
+function pickCoa(i, key) {
+    _coaSel = _coaSel.map((k, j) => j < i ? k : j === i ? key : '');
+    const inSelect = document.activeElement && document.activeElement.id === 'coaSel_' + COA_LEVELS[i].key;
+    renderCoaRows();
+    // The lists are drawn again: give the keyboard its place back.
+    const el = inSelect ? document.getElementById('coaSel_' + COA_LEVELS[i].key) : document.querySelector(`.coa-col__item[data-coa-key="${key}"]`);
+    if (el) el.focus({ preventScroll: true });
 }
 
 // ---- Saving: every change is a new revision ----
@@ -219,17 +228,21 @@ async function toggleCoaCode(code) {
 
 // ---- Add a code / rename ----
 let _coaFormBase = 0;
-function openCoaForm(code) {
+// No code: add one. With a code: rename one of its parts (level p, s, g or o); the other parts stay
+// in the form, hidden, so the code is still read as a whole.
+function openCoaForm(code, level) {
+    level = level || 'o';
+    const part = COA_LEVELS.find(l => l.key === level);
     if (!isOwner()) return;
     _coaFormCode = code || '';
     _coaFormBase = coaCurrent ? coaCurrent.rev : 0;
-    document.getElementById('coaFormTitle').textContent = code ? `Rename ${code}` : 'Add COA code';
+    document.getElementById('coaFormTitle').textContent = code ? `Rename ${part.label.toLowerCase()} ${coaKeys(code)[level].slice(-part.digits)}` : 'Add COA code';
     document.getElementById('coaFormHelp').textContent = code
-        ? 'The number stays the same, so correct the name only. A different activity needs a new code.'
+        ? 'Only the name changes. The number is part of the COA, so a different number needs a new code.'
         : 'Pick each part, or choose “New” to add one. The code is built from the four parts.';
     document.getElementById('coaFormNote').value = '';
     const parts = code ? coaParts(code) : ['', '', '', ''];
-    document.getElementById('coaFormParts').innerHTML = COA_LEVELS.map((l, i) => `<div class="coa-form__row" data-level="${l.key}">
+    document.getElementById('coaFormParts').innerHTML = COA_LEVELS.map((l, i) => `<div class="coa-form__row" data-level="${l.key}"${code && l.key !== level ? ' hidden' : ''}>
         ${code ? `<span class="form-label">${l.label}</span>` : `<label class="form-label" for="coaPick_${l.key}">${l.label}</label>
         <select class="form-select" id="coaPick_${l.key}" onchange="_coaPicked('${l.key}')"></select>`}
         <div class="coa-form__new" id="coaNew_${l.key}">
@@ -238,6 +251,7 @@ function openCoaForm(code) {
         </div>
         ${code ? `<small class="coa-form__hint">${_coaSharedBy(l, code)}</small>` : ''}</div>`).join('');
     if (!code) _coaFillPicks(0);
+    document.getElementById('coaFormOut').hidden = !!code && level !== 'o';
     _coaFormPreview();
     document.getElementById('coaFormModal').classList.add('open');
 }
@@ -305,7 +319,11 @@ async function submitCoaForm(event) {
     if (r.error) { showToast(r.error, 'warning'); return; }
     const note = _toolNorm(document.getElementById('coaFormNote').value);
     if (!note) { showToast('Write what this revision is for', 'warning'); document.getElementById('coaFormNote').focus(); return; }
-    if (await saveCoa(r.next, note, 'form', _coaFormBase)) closeCoaForm();
+    if (!await saveCoa(r.next, note, 'form', _coaFormBase)) return;
+    closeCoaForm();
+    // Show the group of the code that was added or renamed.
+    _coaSel = ['p', 's', 'g'].map(l => coaKeys(r.code)[l]);
+    if (currentView === 'coa') renderCoaView();
 }
 function closeCoaForm() { document.getElementById('coaFormModal').classList.remove('open'); }
 

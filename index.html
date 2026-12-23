@@ -2567,27 +2567,25 @@
                         <i class="fas fa-search" aria-hidden="true"></i>
                         <input type="text" id="coaSearch" aria-label="Search COA" placeholder="Search code or name..." oninput="renderCoaRows()">
                     </div>
-                    <label class="fp-select"><span class="fp-select__label">Subprocess</span>
-                        <select id="coaSubFilter" class="form-select form-select--sm" onchange="renderCoaView()"><option value="">All subprocesses</option></select></label>
-                    <label class="fp-select"><span class="fp-select__label">Group</span>
-                        <select id="coaGroupFilter" class="form-select form-select--sm" onchange="renderCoaRows()"><option value="">All groups</option></select></label>
                     <label class="fp-select"><span class="fp-select__label">Status</span>
                         <select id="coaStatusFilter" class="form-select form-select--sm" onchange="renderCoaRows()">
                             <option value="active">Active</option><option value="inactive">Inactive</option><option value="">All</option></select></label>
-                    <span id="coaCount" class="fp-count" aria-live="polite"></span><span id="coaProcess" class="fp-count"></span>
+                    <span id="coaCount" class="fp-count" aria-live="polite"></span>
                 </div>
             </div>
-            <div class="table-wrapper" style="max-height:600px;">
-                <table class="data-table table--cardable fp-table" id="coaTable">
-                    <thead>
-                        <tr class="coa-h1"><th colspan="2" class="coa-pcol" scope="colgroup">Process</th><th colspan="2" class="coa-s" scope="colgroup">Subprocess</th><th colspan="2" class="coa-g" scope="colgroup">Group</th><th colspan="2" class="coa-o" scope="colgroup">Operation</th>
-                            <th rowspan="2" class="coa-end">COA</th><th rowspan="2" class="coa-end">Implements</th>
-                            <th rowspan="2" class="col-actions coa-end" id="coaActionsHead"><span class="fp-sr">Actions</span></th></tr>
-                        <tr class="coa-h2"><th class="coa-pcol">No</th><th class="coa-pcol">Name</th><th class="coa-s">No</th><th class="coa-s">Name</th><th class="coa-g">No</th><th class="coa-g">Name</th><th class="coa-o">No</th><th class="coa-o">Name</th></tr>
-                    </thead>
-                    <tbody id="coaBody"></tbody>
-                </table>
+            <!-- Pick a Process, a Subprocess and a Group; the operations of that group are listed. Narrow
+                 screens get the three as selects (coaPicks), wide ones as columns (coaCols). -->
+            <div class="coa-picks" id="coaPicks"></div>
+            <div class="coa-browse">
+                <div class="coa-cols" id="coaCols"></div>
+                <div class="coa-ops">
+                    <table class="data-table fp-table" id="coaTable">
+                        <thead><tr><th>Operation</th><th>COA</th><th>Implements</th><th class="col-actions" id="coaActionsHead"><span class="fp-sr">Actions</span></th></tr></thead>
+                        <tbody id="coaBody"></tbody>
+                    </table>
+                </div>
             </div>
+            <p class="coa-none" id="coaNone" hidden>No codes match.</p>
         </section>
     </div><!-- /viewCoa -->
 
@@ -3275,7 +3273,7 @@
             <form id="coaForm" onsubmit="submitCoaForm(event)">
                 <p class="coa-form__help" id="coaFormHelp"></p>
                 <div id="coaFormParts"></div>
-                <div class="coa-form__out"><span>COA</span><strong class="coa-code" id="coaFormCode"></strong><small id="coaFormMsg" aria-live="polite"></small></div>
+                <div class="coa-form__out" id="coaFormOut"><span>COA</span><strong class="coa-code" id="coaFormCode"></strong><small id="coaFormMsg" aria-live="polite"></small></div>
                 <label class="form-label" for="coaFormNote">Revision note</label>
                 <input class="form-input" id="coaFormNote" maxlength="300" placeholder="Why this changes" autocomplete="off">
             </form>
