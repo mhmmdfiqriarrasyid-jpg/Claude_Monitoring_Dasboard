@@ -11970,10 +11970,22 @@ tr.tw-hide { display: none !important; }
 /* The dialogs' fields stand outside .form-group, so they get its full width here. */
 :is(#coaFormModal, #coaImportModal, #implCoaPicker) :is(.form-input, .form-select) { width: 100%; box-sizing: border-box; }
 :is(#coaFormModal, #coaImportModal) .form-label { display: block; margin-bottom: 4px; }
+/* Laid out like the COA Excel: its nine columns, grid lines, close rows. */
 @media (min-width: 701px) {
+    #viewCoa #coaTable :is(th, td) { padding: 4px 7px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: 13px; }
+    #viewCoa #coaTable :is(th, td):last-child { border-right: 0; }
+    #viewCoa #coaTable th { text-transform: none; letter-spacing: 0; text-align: center; color: var(--text); white-space: normal; vertical-align: middle; }
     #coaTable td { white-space: normal; }
-    #coaTable td[data-label="Process"] { white-space: nowrap; }
-    #coaTable :is(th, td):not(:first-child):not(:last-child) { padding-left: 9px; padding-right: 9px; }
+    #coaTable .coa-cellcode, #coaTable td:is([data-label="Process"], [data-label="Subprocess"], [data-label="Group"]) { white-space: nowrap; }
+    #coaTable .coa-cellcode .fp-chip { display: block; width: max-content; margin-top: 2px; padding: 1px 8px; font-size: 11px; }
+    #coaTable .coa-no, #coaTable td[data-label="Implements"] { text-align: right; font-variant-numeric: tabular-nums; }
+    #coaTable .coa-part__no { display: none; }
+    #coaTable .row-actions { flex-wrap: nowrap; gap: 4px; }
+    #viewCoa #coaTable .row-actions .btn { width: 30px; height: 30px; min-height: 0; padding: 0; }
+}
+@media (max-width: 700px) {
+    #coaTable tbody tr:not(:has(.coa-none)) { display: flex; flex-direction: column; }
+    #coaTable .coa-cellcode { order: -1; }
 }
 #coaImportSave:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 700px) {
@@ -11984,8 +11996,8 @@ tr.tw-hide { display: none !important; }
 }
 #viewCoa [hidden], #implementModal [hidden], #coaFormModal [hidden], #coaImportModal [hidden] { display: none !important; }
 .coa-code { font-variant-numeric: tabular-nums; letter-spacing: .02em; font-weight: 700; }
-.coa-part__no { color: var(--text-secondary); font-variant-numeric: tabular-nums; margin-right: 2px; }
-.coa-off td:not(.col-actions):not([data-label="Status"]) { color: var(--text-secondary); }
+.coa-part__no { color: var(--text-secondary); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.coa-off td:not(.col-actions) { color: var(--text-secondary); }
 .coa-none { text-align: center; padding: 24px; color: var(--text-secondary); }
 .coa-empty { text-align: center; padding: 48px 20px; }
 .coa-empty h2 { font-size: 18px; margin: 0 0 6px; }

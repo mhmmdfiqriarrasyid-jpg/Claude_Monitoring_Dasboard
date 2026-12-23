@@ -74,6 +74,8 @@ const { launch, BASE_URL } = require('./_env');
         $('coaImportNote').value = 'Daftar awal';
         await saveCoaImport(); await tick();
         t('revisi 1 tersimpan', [revs[0].rev, revs[0].active.length, revs[0].note, revs[0].source, revs[0].byUid, revs[0].summary.added], [1, 4, 'Daftar awal', 'import', 'o', 4]);
+        t('kolom tabel = kolom Excel, urutan sama', [...document.querySelectorAll('#coaTable thead th')].slice(0, 9).map(x => x.textContent), ['Process', 'Process Name', 'SubProces', 'Subprocess Name', 'Group', 'Group Name', 'Operation', 'Operation Name', 'COA']);
+        t('baris pertama seperti di Excel', [...document.querySelectorAll('#coaBody tr:first-child td.coa-no')].map(x => x.textContent), ['1', '1', '1', '101']);
         t('tabel tampil', [document.querySelectorAll('#coaBody tr').length, $('coaImportModal').classList.contains('open')], [4, false]);
 
         // ---------- impor revisi: nama berubah, kode hilang, kode baru ----------

@@ -129,22 +129,20 @@ function renderCoaRows() {
     const rows = all.filter(c => c.startsWith(prefix) && _coaSearchHit(rev, c, q));
     document.getElementById('coaCount').textContent = `${rows.length} code${rows.length === 1 ? '' : 's'}`;
     const use = coaUsage(), edit = isOwner() && !_coaViewing;
-    const part = (n, name) => `<span class="coa-part"><span class="coa-part__no">${n}</span> ${escapeHtml(name)}</span>`;
+    // The columns of the COA Excel, in its order: number and name apart, the COA last. On a phone
+    // (cards) the number cells hide and the name carries its number.
+    const part = (n, name, label) => `<td class="coa-no">${Number(n)}</td><td data-label="${label}"><span><span class="coa-part__no">${n}</span>${escapeHtml(name)}</span></td>`;
     document.getElementById('coaBody').innerHTML = rows.map(c => {
-        const n = coaParts(c), on = !off.has(c), name = coaName(rev, c, 'o');
+        const n = coaParts(c), on = !off.has(c);
         return `<tr class="${on ? '' : 'coa-off'}">
-            <td data-label="COA"><strong class="coa-code">${c}</strong></td>
-            <td data-label="Process">${part(n[0], coaName(rev, c, 'p'))}</td>
-            <td data-label="Subprocess">${part(n[1], coaName(rev, c, 's'))}</td>
-            <td data-label="Group">${part(n[2], coaName(rev, c, 'g'))}</td>
-            <td data-label="Operation">${part(n[3], name)}</td>
+            ${part(n[0], coaName(rev, c, 'p'), 'Process')}${part(n[1], coaName(rev, c, 's'), 'Subprocess')}${part(n[2], coaName(rev, c, 'g'), 'Group')}${part(n[3], coaName(rev, c, 'o'), 'Operation')}
+            <td data-label="COA" class="coa-cellcode"><span><strong class="coa-code">${c}</strong>${on ? '' : ' <span class="fp-chip fp-chip--neutral">Inactive</span>'}</span></td>
             <td data-label="Implements">${use.get(c) || '<span class="fp-muted">—</span>'}</td>
-            <td data-label="Status"><span class="fp-chip fp-chip--${on ? 'good' : 'neutral'}">${on ? 'Active' : 'Inactive'}</span></td>
             ${edit ? `<td class="col-actions"><div class="row-actions">
                 <button type="button" class="btn btn-secondary" title="Rename" aria-label="Rename ${c}" onclick="openCoaForm('${c}')"><i class="fas fa-pen" aria-hidden="true"></i></button>
                 <button type="button" class="btn btn-secondary" title="${on ? 'Deactivate' : 'Activate'}" aria-label="${on ? 'Deactivate' : 'Activate'} ${c}" onclick="toggleCoaCode('${c}')"><i class="fas ${on ? 'fa-ban' : 'fa-rotate-left'}" aria-hidden="true"></i></button>
             </div></td>` : ''}</tr>`;
-    }).join('') || `<tr><td colspan="8" class="coa-none">No codes match.</td></tr>`;
+    }).join('') || `<tr><td colspan="11" class="coa-none">No codes match.</td></tr>`;
     document.getElementById('coaActionsHead').hidden = !edit;
     if (typeof twRefresh === 'function') twRefresh();
 }
