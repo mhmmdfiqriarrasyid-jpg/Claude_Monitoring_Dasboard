@@ -129,9 +129,13 @@ function renderCoaRows() {
     const rows = all.filter(c => c.startsWith(prefix) && _coaSearchHit(rev, c, q));
     document.getElementById('coaCount').textContent = `${rows.length} code${rows.length === 1 ? '' : 's'}`;
     const use = coaUsage(), edit = isOwner() && !_coaViewing;
-    // The columns of the COA Excel, in its order: number and name apart, the COA last. On a phone
-    // (cards) the number cells hide and the name carries its number.
-    const part = (n, name, label) => `<td class="coa-no">${Number(n)}</td><td data-label="${label}"><span><span class="coa-part__no">${n}</span>${escapeHtml(name)}</span></td>`;
+    // The parts in the order of the COA Excel, each under its own heading with No and Name. A list
+    // with one process names it above the table instead of on every row. On a phone (cards) the
+    // number cells hide and the name carries its number.
+    const procs = Object.keys(rev.names.p);
+    document.getElementById('coaTable').classList.toggle('coa-oneproc', procs.length === 1);
+    document.getElementById('coaProcess').textContent = procs.length === 1 ? `Process ${procs[0]} ${rev.names.p[procs[0]]}` : '';
+    const part = (n, name, label) => `<td class="coa-no${label === 'Process' ? ' coa-pcol' : ''}">${n}</td><td data-label="${label}"${label === 'Process' ? ' class="coa-pcol"' : ''}><span><span class="coa-part__no">${n}</span>${escapeHtml(name)}</span></td>`;
     document.getElementById('coaBody').innerHTML = rows.map(c => {
         const n = coaParts(c), on = !off.has(c);
         return `<tr class="${on ? '' : 'coa-off'}">

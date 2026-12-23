@@ -11970,15 +11970,24 @@ tr.tw-hide { display: none !important; }
 /* The dialogs' fields stand outside .form-group, so they get its full width here. */
 :is(#coaFormModal, #coaImportModal, #implCoaPicker) :is(.form-input, .form-select) { width: 100%; box-sizing: border-box; }
 :is(#coaFormModal, #coaImportModal) .form-label { display: block; margin-bottom: 4px; }
-/* Laid out like the COA Excel: its nine columns, grid lines, close rows. */
+/* The parts of the code side by side, each under its own heading (No, Name). */
+#coaTable.coa-oneproc .coa-pcol { display: none; }
 @media (min-width: 701px) {
     #viewCoa #coaTable :is(th, td) { padding: 4px 7px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: 13px; }
-    #viewCoa #coaTable :is(th, td):last-child { border-right: 0; }
+    #viewCoa #coaTable td:last-child, #viewCoa #coaTable .coa-h1 th:last-child { border-right: 0; }
+    #viewCoa #coaTable .coa-no { border-right: 0; }
+    #viewCoa #coaTable .coa-h1 th:not(.coa-end) { font-size: 14px; border-bottom: 0; padding-top: 8px; }
+    #viewCoa #coaTable .coa-h2 th { font-weight: 500; color: var(--text-secondary); }
+    #viewCoa #coaTable .coa-h2 th:nth-child(odd) { border-right: 0; }
+    #viewCoa #coaTable .coa-h2 th:nth-child(even) { text-align: left; }
+    #viewCoa #coaTable .coa-s { background: var(--info-bg); }
+    #viewCoa #coaTable .coa-g { background: var(--warning-bg); }
+    #viewCoa #coaTable .coa-o { background: var(--success-bg); }
     #viewCoa #coaTable th { text-transform: none; letter-spacing: 0; text-align: center; color: var(--text); white-space: normal; vertical-align: middle; }
     #coaTable td { white-space: normal; }
     #coaTable .coa-cellcode, #coaTable td:is([data-label="Process"], [data-label="Subprocess"], [data-label="Group"]) { white-space: nowrap; }
     #coaTable .coa-cellcode .fp-chip { display: block; width: max-content; margin-top: 2px; padding: 1px 8px; font-size: 11px; }
-    #coaTable .coa-no, #coaTable td[data-label="Implements"] { text-align: right; font-variant-numeric: tabular-nums; }
+    #coaTable .coa-no, #coaTable td[data-label="Implements"] { text-align: center; font-variant-numeric: tabular-nums; }
     #coaTable .coa-part__no { display: none; }
     #coaTable .row-actions { flex-wrap: nowrap; gap: 4px; }
     #viewCoa #coaTable .row-actions .btn { width: 30px; height: 30px; min-height: 0; padding: 0; }

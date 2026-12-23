@@ -2574,16 +2574,17 @@
                     <label class="fp-select"><span class="fp-select__label">Status</span>
                         <select id="coaStatusFilter" class="form-select form-select--sm" onchange="renderCoaRows()">
                             <option value="active">Active</option><option value="inactive">Inactive</option><option value="">All</option></select></label>
-                    <span id="coaCount" class="fp-count" aria-live="polite"></span>
+                    <span id="coaCount" class="fp-count" aria-live="polite"></span><span id="coaProcess" class="fp-count"></span>
                 </div>
             </div>
             <div class="table-wrapper" style="max-height:600px;">
                 <table class="data-table table--cardable fp-table" id="coaTable">
-                    <thead><tr>
-                        <th>Process</th><th>Process Name</th><th>SubProces</th><th>Subprocess Name</th><th>Group</th><th>Group Name</th><th>Operation</th><th>Operation Name</th><th>COA</th>
-                        <th title="Implements that use this code">Implements</th>
-                        <th class="col-actions" id="coaActionsHead"><span class="fp-sr">Actions</span></th>
-                    </tr></thead>
+                    <thead>
+                        <tr class="coa-h1"><th colspan="2" class="coa-pcol" scope="colgroup">Process</th><th colspan="2" class="coa-s" scope="colgroup">Subprocess</th><th colspan="2" class="coa-g" scope="colgroup">Group</th><th colspan="2" class="coa-o" scope="colgroup">Operation</th>
+                            <th rowspan="2" class="coa-end">COA</th><th rowspan="2" class="coa-end">Implements</th>
+                            <th rowspan="2" class="col-actions coa-end" id="coaActionsHead"><span class="fp-sr">Actions</span></th></tr>
+                        <tr class="coa-h2"><th class="coa-pcol">No</th><th class="coa-pcol">Name</th><th class="coa-s">No</th><th class="coa-s">Name</th><th class="coa-g">No</th><th class="coa-g">Name</th><th class="coa-o">No</th><th class="coa-o">Name</th></tr>
+                    </thead>
                     <tbody id="coaBody"></tbody>
                 </table>
             </div>
