@@ -315,7 +315,7 @@ function renderImplementOwned() {
     }).join('');
     const head = `<thead><tr><th rowspan="2">Implement type</th><th rowspan="2">Brand</th>${sites.map(s => `<th colspan="3" class="impl-own__sitehead" title="${escapeHtml(s)}">${escapeHtml(siteShort(s))}</th>`).join('')}<th rowspan="2" class="num">Total owned</th></tr>
         <tr>${sites.map(() => '<th class="num">Owned</th><th class="num">On tractor</th><th class="num">Free</th>').join('')}</tr></thead>`;
-    const body = rows.length ? rows.map(r => `<tr${edit && !r.ids.length ? ' class="impl-own__noprof"' : ''}><td>${escapeHtml(r.label)}${edit && !r.ids.length ? ' <span class="fp-muted" title="Add an implement profile for this type and brand to enter its count">· no profile</span>' : ''}</td><td class="fp-muted">${escapeHtml(r.brand || '—')}</td>${sites.map(s => {
+    const body = rows.length ? rows.map(r => `<tr${edit && !r.ids.length ? ' class="impl-own__noprof"' : ''}><td data-brand="${escapeHtml(r.brand || '')}">${escapeHtml(r.label)}${edit && !r.ids.length ? ' <span class="fp-muted" title="Add an implement profile for this type and brand to enter its count">· no profile</span>' : ''}</td><td class="fp-muted">${escapeHtml(r.brand || '—')}</td>${sites.map(s => {
         const p = r.per[s], free = p.owned - p.attached;
         const owned = edit && r.ids.length
             ? `<input class="form-input impl-own__in" type="number" min="0" max="9999" step="1" inputmode="numeric" data-row="${escapeHtml(r.key)}" data-site="${escapeHtml(s)}"

@@ -12052,14 +12052,26 @@ body[data-ro-implements] #implCard :is(.impl-row .coa-col__item, .impl-list__hea
 .impl-det__use button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .impl-det__coa { list-style: none; margin: 0; padding: 0; }
 .impl-det__coa li { padding: 9px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+/* Actual per PT: the implement stays in sight while the counts scroll sideways. On a phone its brand
+   stands under the name instead of in a column, so two brands of one type stay told apart. */
+.impl-own__table :is(td[data-brand], tr:first-child > th:first-child) { position: sticky; left: 0; z-index: 1; min-width: 160px; white-space: normal; overflow-wrap: break-word; }
+.impl-own__table td[data-brand] { background: var(--card); }
+@media (max-width: 700px) {
+    #viewImplements .impl-tab { white-space: nowrap; }
+    .impl-own__table :is(td[data-brand], tr:first-child > th:first-child) { min-width: 116px; max-width: 132px; border-right: 1px solid var(--border); }
+    .impl-own__table td[data-brand]::after { content: attr(data-brand); display: block; font-size: 12px; color: var(--text-secondary); }
+    .impl-own__table :is(td[data-brand] + td, tr:first-child > th[rowspan]:nth-child(2)) { display: none; }
+}
+@media (pointer: coarse) { .impl-det__use button { min-height: 44px; } }
 @container (max-width: 860px) {
-    #implCard .coa-picks { display: grid; }
+    #implCard .coa-picks { display: grid; padding-inline: 20px; }
     .impl-browse { display: block; }
     /* Ticks live in the list, so what acts on them goes with it. */
     .impl-browse .coa-col, .impl-bulk { display: none; }
     .impl-det { position: static; }
 }
 @container (max-width: 560px) {
+    #implCard .coa-picks { padding-inline: 0; }
     .impl-browse { border-top: 0; }
     .impl-det { padding: 16px; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); }
     .impl-det__name, .impl-det__head .row-actions { flex: 1 1 100%; }
