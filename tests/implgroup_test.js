@@ -27,8 +27,11 @@ const { launch, BASE_URL } = require('./_env');
             { id: 'i3', profileName: 'Billet Planter', brand: 'Hodge', equipmentType: 'Billet Planter', code: 'BPH', operation: 'Seeding' }];
         globalImplements = seed.map(x => ({ ...x }));
         navigateTo('implements'); globalImplements = seed.map(x => ({ ...x })); renderImplementsTable(); await tick();
-        t('kolom Group di tabel', [...document.querySelectorAll('#implementTable thead th')].map(th => th.textContent.trim()).includes('Group'), true);
-        t('belum ada group: tanda —', document.querySelector('#implementBody td[data-label="Implement Group"]').textContent.trim(), '—');
+        const groups = () => [...document.querySelectorAll('#implGroups .coa-col__item')].map(x => x.textContent.trim());
+        const names = () => [...document.querySelectorAll('#implList .coa-col__name')].map(x => x.firstChild.textContent);
+        const facts = () => Object.fromEntries([...document.querySelectorAll('#implDetail dl > div')].map(x => [x.firstChild.textContent, x.lastChild.textContent]));
+        t('belum ada group: satu kolom "No group yet"', [groups(), facts().Group], [['All groups3', 'No group yet3'], '—']);
+        t('implement berurut nama, yang pertama terbuka', [names(), document.querySelector('#implDetail h2').textContent, facts().Code], [['Bed Ripper', 'Billet Planter', 'Offset Harrow'], 'Bed Ripper', 'BRI']);
 
         // form: isi group
         editImplement('i1'); await tick();
@@ -46,11 +49,27 @@ const { launch, BASE_URL } = require('./_env');
         t('Set group untuk beberapa implement', globalImplements.map(x => x.group || ''), ['Primary Tillage', 'Planting', 'Planting']);
 
         // filter
-        populateImplementGroupFilter();
-        t('filter berisi group yang dipakai', [...document.querySelectorAll('#implementGroupFilter option')].map(o => o.textContent), ['All groups', 'Planting', 'Primary Tillage']);
-        document.getElementById('implementGroupFilter').value = 'planting'; renderImplementsTable(); await tick();
-        t('filter Group', document.querySelectorAll('#implementBody tr').length, 2);
-        document.getElementById('implementGroupFilter').value = ''; renderImplementsTable(); await tick();
+        t('kolom dan pilihan HP berisi group yang dipakai', [groups(), [...document.querySelectorAll('#implementGroupFilter option')].map(o => o.textContent)],
+          [['All groups3', 'Planting2', 'Primary Tillage1'], ['All groups (3)', 'Planting (2)', 'Primary Tillage (1)']]);
+        t('centang dilepas setelah Set group', document.querySelectorAll('.impl-check:checked').length, 0);
+        document.querySelector('[data-impl-id="i1"]').click();
+        t('klik implement: detailnya terbuka, fokus tetap', [document.querySelector('#implDetail h2').textContent, document.activeElement.dataset.implId], ['Offset Harrow', 'i1']);
+        const ticked = () => [...selectedImplementIds].sort();
+        document.querySelectorAll('.impl-check').forEach(cb => { if (cb.dataset.id !== 'i3') cb.checked = true; });
+        updateSelectedImplementCount();
+        document.querySelector('[data-impl-id="i2"]').click();
+        t('membuka detail tidak melepas centang', ticked(), ['i1', 'i2']);
+        document.querySelector('[data-impl-group="planting"]').click();
+        t('pilih group: daftar menyempit, centang yang tak terlihat dilepas', [names(), ticked(), document.getElementById('selectedImplCount').textContent], [['Bed Ripper', 'Billet Planter'], ['i2'], '1']);
+        document.getElementById('implementSearch').value = 'ohz'; renderImplementsTable();
+        t('cari kode: group ikut menyesuaikan', [names(), groups()], [['Offset Harrow'], ['All groups1', 'Primary Tillage1']]);
+        document.getElementById('implementSearch').value = 'zzz'; renderImplementsTable();
+        t('cari tanpa hasil: pesan', [document.getElementById('implNone').hidden, document.getElementById('implBrowse').hidden, ticked()], [false, true, []]);
+        document.getElementById('implementSearch').value = ''; pickImplementGroup('planting');
+        editImplement('i3'); document.getElementById('implGroup').value = 'Primary Tillage'; saveImplement({ preventDefault() {} });
+        t('disimpan dengan group baru: daftar mengikuti implement itu', [_implGroupSel, document.querySelector('#implDetail h2').textContent], ['primary tillage', 'Billet Planter']);
+        globalImplements = globalImplements.map(x => x.id === 'i3' ? { ...x, group: 'Planting' } : x);
+        pickImplementGroup(''); await tick();
 
         // master list membatasi pilihan
         masterLists.implGroup = ['Primary Tillage', 'Planting', 'Harvesting'];
@@ -66,6 +85,7 @@ const { launch, BASE_URL } = require('./_env');
         t('tab Implement Groups di Master lists', [...document.querySelectorAll('#mlTabs .team-tab')].some(x => /Implement Groups/.test(x.textContent)), true);
         closeMasterLists();
 
+        const kept = globalImplements.map(x => ({ ...x }));
         // Units: group tampil di bawah nama implement, dan bisa dicari
         const units = [{ id: 'u1', name: 'GGTR130G_OHZ', implement: 'Offset Harrow — Grizzly', status: 'Good', site: 'PT. A' },
                        { id: 'u2', name: 'GGTR131G_BPH', implement: 'Billet Planter — Hodge', status: 'Good', site: 'PT. A' }];
@@ -74,6 +94,23 @@ const { launch, BASE_URL } = require('./_env');
         document.getElementById('editSearch').value = 'planting'; renderEditTable(); await tick();
         t('Units: cari berdasarkan group', document.querySelectorAll('#editBody tr').length, 1);
         document.getElementById('editSearch').value = '';
+
+        // Traktor per implement: angkanya sama dengan isi Units yang dibukanya
+        const heavyFree = units.concat([{ id: 'u3', name: 'T3', status: 'Good', site: 'PT. A' }]);
+        globalData = heavyFree; navigateTo('implements'); globalData = heavyFree; globalImplements = globalImplements.length ? globalImplements : []; pickImplement('i1');
+        t('jumlah traktor dan traktor tanpa implement', [document.querySelector('.impl-det__use').textContent.trim(), document.getElementById('implNoneSet').hidden, document.getElementById('implNoneSetText').textContent],
+          ['1 tractor uses this, show in Units', false, '1 tractor has no implement set']);
+        for (const again of [1, 2]) {
+            navigateTo('implements'); globalData = heavyFree; globalImplements = kept.map(x => ({ ...x })); pickImplement('i1');
+            document.querySelector('.impl-det__use button').click(); globalData = heavyFree; globalImplements = kept.map(x => ({ ...x })); renderEditTable();
+            t('buka Units, kali ke-' + again, [currentView, [...document.querySelectorAll('#editBody tr')].length], ['editUnits', 1]);
+        }
+        editToolFilter = ''; globalData = units.slice();
+
+        currentUserDoc = { uid: 'v', role: 'staff', status: 'active', access: { implements: 'view' } }; currentUser = { uid: 'v', email: 'v@x.id' }; applyRoleGating();
+        navigateTo('implements'); globalImplements = kept.map(x => ({ ...x })); selectedImplementIds.add('i1'); renderImplementsTable();
+        t('hanya lihat: tanpa Edit/Delete dan tanpa centang', [document.querySelectorAll('#implDetail .row-actions button').length, selectedImplementIds.size, document.getElementById('btnDeleteSelectedImpl').style.display], [0, 0, 'none']);
+        currentUser = { uid: 'o', email: 'o@x.id' }; currentUserDoc = { uid: 'o', role: 'owner', status: 'active', email: 'o@x.id' }; applyRoleGating();
 
         // Ekspor CSV Units membawa kolom Implement Group
         let blobText = null;

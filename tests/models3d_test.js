@@ -60,7 +60,7 @@ const { launch, BASE_URL } = require('./_env');
             ['models3d', ['Harrell Series 50', 'Tractor 6155J'], true]);
         m3ShowAll();
         navigateTo('implements'); await tick(100);
-        t('links: the implement row carries a 3D button', document.querySelectorAll('.m3-chip').length, 1);
+        t('links: the implement detail carries a 3D button', (pickImplement('i1'), document.querySelectorAll('.m3-chip').length), 1);
         showUnitProfile('u1'); await tick();
         t('links: the unit profile shows "3D model"', document.getElementById('unitProfile3dBtn').hidden, false);
         closeUnitProfile();

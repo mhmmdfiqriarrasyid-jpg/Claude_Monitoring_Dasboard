@@ -35,7 +35,7 @@ Lainnya: `models3d-viewer.js` (di-`import()` oleh models3d.js), `models3d-frame.
 | Dashboard (`dashboard`): KPI, chart, alert lisensi, sugarcane knowledge, statistik kerusakan | script.js "DASHBOARD RENDERING" (~4753–6190) | fakta tebu: `data/agri-facts.json` + koleksi `agriFacts` |
 | Fleet units (`editUnits`): tabel unit, inline edit, bulk edit, import CSV, column views | `js/units-edit.js` | grup unit (Pertanian/Alat Berat): script.js "UNIT GROUPS" (~428) |
 | Profil unit + cari unit global | `js/unit-profile.js` | |
-| Implements (`implements`) | `js/implements.js` | |
+| Implements (`implements`): kolom Group › Implement › detail (2.55.0), Actual per PT | `js/implements.js` | gaya kolom dipakai bersama halaman COA (`.coa-col`, `.coa-picks`) |
 | COA (`coa`): master kode 9 digit, impor Excel, riwayat revisi; pilihan COA di form Implements | `js/coa.js` | revisi hanya Super Admin; kolom implement tetap `chartOfAccounts` (teks lama = "old format", tidak dikonversi) |
 | Kerusakan / damage (`damage`) + foto before/after | `js/damage-log.js`, `js/damage-photos.js` (termasuk ekspor ZIP) | |
 | Stok lisensi (`licenseStock`) | `js/license-stock.js` | rencana beli: `js/license-plan.js` |

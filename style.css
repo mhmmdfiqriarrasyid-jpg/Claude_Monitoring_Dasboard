@@ -1668,36 +1668,6 @@ body {
 }
 
 /* Chart of Account cell dropdown */
-.coa-cell { position: relative; display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
-.coa-more {
-    font-size: 10px;
-    color: var(--accent-text);
-    cursor: pointer;
-    white-space: nowrap;
-    font-weight: 600;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: var(--primary-lighter);
-}
-.coa-more:hover { background: var(--accent); color: #fff; }
-.coa-dropdown {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    z-index: 120;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    box-shadow: var(--shadow-lg);
-    padding: 6px 8px;
-    margin-top: 4px;
-    min-width: 180px;
-    max-width: 320px;
-    flex-direction: column;
-    gap: 3px;
-}
-.coa-cell.open .coa-dropdown { display: flex; }
 
 .modal-card--wide { max-width: 980px; }
 
@@ -8311,36 +8281,6 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
     #viewLicenseStock #lpBody .ins-sync { border-radius: 12px; margin-bottom: 16px; }
     #viewLicenseStock .lp-chip { padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
 
-    /* ---- Implements: tractors per implement ---- */
-    .fp-use { display: flex; flex-direction: column; gap: 10px; margin: 0 0 20px; }
-    .fp-use[hidden] { display: none; }
-    .fp-use__title { margin: 0; font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--text-body); }
-    .fp-use__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-    .fp-use__tile {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 2px;
-        min-width: 0;
-        padding: 14px 16px;
-        border: 0;
-        border-radius: 14px;
-        background: var(--card);
-        box-shadow: var(--shadow);
-        color: var(--text);
-        font: inherit;
-        text-align: left;
-    }
-    button.fp-use__tile { cursor: pointer; }
-    button.fp-use__tile:hover { box-shadow: var(--shadow-md); }
-    button.fp-use__tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .fp-use__n { font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
-    .fp-use__label { color: var(--text-secondary); overflow-wrap: anywhere; }
-    .fp-use__tile--warn { background: var(--warning-bg); box-shadow: none; color: var(--warning-strong); }
-    .fp-use__tile--warn .fp-use__label { color: var(--warning-strong); font-weight: 600; }
-    .fp-use__tile--more { justify-content: center; color: var(--accent-text); font-weight: 600; box-shadow: none; background: var(--primary-lighter); }
-    #implementTable td[data-label="Profile Name"] strong { font-weight: 600; }
-    #viewImplements .coa-more { border-radius: 10px; }
 
     /* ---- Dialogs ---- */
     /* Inspection report: one card per component, Good / Damaged as a segmented pair */
@@ -8416,8 +8356,8 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
     .fp-actions .fp-icon-btn { width: 36px; min-width: 36px; padding: 0; justify-content: center; }
     .fp-list__item .btn-sm { min-height: 36px; }
     /* Row edit / delete: quiet icon buttons (F), the frame only on hover */
-    :is(#implementTable, #licenseTable, #insPlanTable, #insReportTable) .row-actions { gap: 4px; }
-    :is(#implementTable, #licenseTable, #insPlanTable, #insReportTable) .row-actions .btn {
+    :is(#licenseTable, #insPlanTable, #insReportTable) .row-actions { gap: 4px; }
+    :is(#licenseTable, #insPlanTable, #insReportTable) .row-actions .btn {
         width: 36px;
         min-width: 36px;
         height: 36px;
@@ -8428,7 +8368,7 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
         box-shadow: none;
         color: var(--text-secondary);
     }
-    :is(#implementTable, #licenseTable, #insPlanTable, #insReportTable) .row-actions .btn:hover {
+    :is(#licenseTable, #insPlanTable, #insReportTable) .row-actions .btn:hover {
         border-color: var(--border);
         background: var(--surface-sunken);
         color: var(--text);
@@ -8499,11 +8439,6 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
     #licenseTable td[data-label="Quantity"]::before { content: "Qty"; }
     #licenseTable td[data-label="SN"]::before { content: "Serial number"; }
     #licenseTable td[data-label="Unit Status"]::before { content: "Unit status"; }
-    #implementTable td[data-label="Profile Name"]::before { content: "Profile"; }
-    #implementTable td[data-label="Equipment Type"]::before { content: "Type"; }
-    #implementTable td[data-label="Working Width"]::before { content: "Width"; }
-    #implementTable td[data-label="Connecting Type"]::before { content: "Connecting type"; }
-    #implementTable td[data-label="Chart of Account"]::before { content: "Chart of account"; }
     #insReportTable td[data-label="Check Date"]::before { content: "Check date"; }
     #insReportTable td[data-label="Component Results"]::before { content: "Component results"; }
     #licenseTable td[data-label="SN"]::before { font-family: var(--font-sans); }
@@ -8515,8 +8450,6 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
     .fp-list__item, .fp-list__empty { padding: 10px 14px; }
     .fp-more-link { padding: 0 14px; }
 
-    .fp-use__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .fp-use__tile { padding: 12px 14px; }
 
     /* Purchase plan tables: the same stacked row cards as the other lists */
     #lpBody .table-card { overflow: visible; background: none; box-shadow: none; }
@@ -8547,8 +8480,6 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
     #viewLicenseStock .fp-stock { display: flex; flex-direction: column; padding: 8px 10px; border: 1px solid #999; border-radius: 6px; }
     .fp-tile__value, .fp-stock__big { font-size: 18px; font-weight: 700; }
     .fp-bar, .fp-dot, .fp-unit__icon, .fp-list__icon { display: none; }
-    .fp-use__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .fp-use__tile { display: flex; flex-direction: column; padding: 6px 8px; border: 1px solid #999; border-radius: 6px; background: none; }
     .fp-sr, .fp-actions .fp-btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
 
@@ -10666,9 +10597,6 @@ body[data-offline] #connectionLabel { color: var(--warning); font-weight: 600; }
 }
 
 /* ===== Implement groups (2.10.7) ===== */
-.impl-group-chip { background: var(--primary-lighter); color: var(--accent-text, var(--accent)); }
-/* One scroll: the table grows with the page instead of a 600px box. */
-@media (min-width: 701px) { #viewImplements .fp-card .table-wrapper { max-height: none !important; } }
 #editTable .unit-impl-group {
     display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 10px;
     background: var(--primary-lighter); color: var(--accent-text, var(--accent));
@@ -10922,6 +10850,7 @@ body:has(.modal-overlay.open) .install-banner { display: none; }
 .impl-own__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .impl-own__card { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
 .impl-own__site { font-size: 12px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.impl-own__title { margin: 0; font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--text-body); }
 .impl-own__n { font-size: 26px; font-weight: 700; line-height: 1.1; }
 .impl-own__lbl { font-size: 12px; color: var(--text-secondary); }
 .impl-own__split { font-size: 13px; margin-top: 4px; }
@@ -10934,7 +10863,6 @@ body:has(.modal-overlay.open) .install-banner { display: none; }
 .impl-own__sitehead { text-align: center !important; border-left: 1px solid var(--border); }
 .impl-owned { display: flex; flex-wrap: wrap; gap: 10px; }
 .impl-owned__f { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--text-secondary); flex: 1 1 200px; max-width: 280px; }
-.impl-units-cell { white-space: nowrap; }
 /* 2.22.0: Sugarcane knowledge */
 .dash-know { display: flex; flex-direction: column; gap: 12px; }
 .dash-know__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -11973,7 +11901,7 @@ tr.tw-hide { display: none !important; }
 /* Pick Process, Subprocess, Group in columns; the operations of that group on the right. In a
    narrow card the columns become three selects. */
 #coaCard { container-type: inline-size; }
-.coa-picks { display: none; }
+.coa-picks { display: none; grid-template-columns: minmax(0, 1fr); }
 .coa-browse { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.45fr); border-top: 1px solid var(--border); font-size: 14px; }
 .coa-cols { display: grid; grid-template-columns: 27fr 37fr 36fr; }
 .coa-col { min-width: 0; border-right: 1px solid var(--border); }
@@ -12088,4 +12016,68 @@ tr.tw-hide { display: none !important; }
 .coa-choice { display: block; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .coa-choice:last-child { border-bottom: 0; }
 .coa-choice:hover, .coa-choice:focus-visible { background: var(--primary-lighter); outline: none; }
+/* ==================== Implements (2.55.0): Group › Implement › detail ==================== */
+/* Shares the COA columns (.coa-col, .coa-picks). The page scrolls; the detail and the groups stay in
+   sight beside a long list, which needs a card that clips without being a scroll box. */
+#implCard { container-type: inline-size; }
+@media (min-width: 701px) { #implCard { overflow: clip; } }
+#implCard .coa-picks { display: none; }
+.impl-browse { display: grid; grid-template-columns: 190px minmax(0, 300px) minmax(0, 1fr); border-top: 1px solid var(--border); font-size: 14px; }
+.impl-bulk { display: flex; flex-wrap: wrap; gap: 8px; }
+#implGroups, .impl-det { position: sticky; top: 0; }
+.impl-det { align-self: start; min-width: 0; padding: 18px 20px 22px; }
+.coa-col__head.impl-list__head { justify-content: flex-start; gap: 6px; padding-left: 0; }
+.impl-row { display: flex; align-items: center; }
+.impl-row .coa-col__item { flex: 1 1 0; min-width: 0; min-height: 52px; padding-left: 6px; }
+.impl-row:hover { background: var(--surface-sunken); }
+.impl-row:has([aria-pressed="true"]) { background: var(--primary-lighter); }
+.impl-row__brand { display: block; font-size: 13px; font-weight: 400; color: var(--text-secondary); }
+#implCard .col-check { flex: 0 0 36px; display: grid; place-items: center; width: 36px; min-height: 44px; padding: 0; }
+body[data-ro-implements] #implCard .col-check { display: none; }
+body[data-ro-implements] #implCard :is(.impl-row .coa-col__item, .impl-list__head) { padding-left: 12px; }
+.impl-det__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.impl-det__name { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.impl-det__name h2 { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.3; }
+.impl-det__name > span { font-size: 13px; color: var(--text-secondary); }
+.impl-det h3 { margin: 20px 0 4px; font-size: 14px; font-weight: 600; }
+.impl-det p { margin: 0; padding: 8px 0; }
+.impl-det__del i { color: var(--danger); }
+.impl-det__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; margin: 0; }
+.impl-det__list > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.impl-det__list dt { color: var(--text-secondary); }
+.impl-det__list dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.impl-det__owned dd { flex: none; }
+.impl-det__use button { min-height: 32px; padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.impl-det__use button:hover { text-decoration: underline; }
+.impl-det__use button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.impl-det__coa { list-style: none; margin: 0; padding: 0; }
+.impl-det__coa li { padding: 9px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+/* Actual per PT: the implement stays in sight while the counts scroll sideways. On a phone its brand
+   stands under the name instead of in a column, so two brands of one type stay told apart. */
+.impl-own__table :is(td[data-brand], tr:first-child > th:first-child) { position: sticky; left: 0; z-index: 1; min-width: 160px; white-space: normal; overflow-wrap: break-word; }
+.impl-own__table td[data-brand] { background: var(--card); }
+@media (max-width: 700px) {
+    #viewImplements .impl-tab { white-space: nowrap; }
+    .impl-own__table :is(td[data-brand], tr:first-child > th:first-child) { min-width: 116px; max-width: 132px; border-right: 1px solid var(--border); }
+    .impl-own__table td[data-brand]::after { content: attr(data-brand); display: block; font-size: 12px; color: var(--text-secondary); }
+    .impl-own__table :is(td[data-brand] + td, tr:first-child > th[rowspan]:nth-child(2)) { display: none; }
+}
+@media (pointer: coarse) { .impl-det__use button { min-height: 44px; } }
+@container (max-width: 860px) {
+    #implCard .coa-picks { display: grid; padding-inline: 20px; }
+    .impl-browse { display: block; }
+    /* Ticks live in the list, so what acts on them goes with it. */
+    .impl-browse .coa-col, .impl-bulk { display: none; }
+    .impl-det { position: static; }
+}
+@container (max-width: 560px) {
+    #implCard .coa-picks { padding-inline: 0; }
+    .impl-browse { border-top: 0; }
+    .impl-det { padding: 16px; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); }
+    .impl-det__name, .impl-det__head .row-actions { flex: 1 1 100%; }
+    .impl-det__head .row-actions .btn { flex: 1 1 0; min-height: 44px; }
+    .impl-det__list { grid-template-columns: minmax(0, 1fr); }
+    .impl-det__use button { min-height: 44px; }
+}
+#viewImplements [hidden] { display: none !important; }
 .coa-choice__more { margin: 0; padding: 10px; font-size: 13px; color: var(--text-secondary); }
