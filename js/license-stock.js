@@ -212,7 +212,10 @@ function renewLicenseFor(unitId, kind) {
     showAddLicenseForm('OUT');
     if (!document.getElementById('licenseModal').classList.contains('open')) return;   // view-only
     document.getElementById('licenseModalTitle').textContent = 'Renew License';
-    const type = canonicalLicenseType(kind === 'display' ? u.licenseDisplay : u.gpsLicense);
+    // A licence that ran out is renewed as what it was (SF-RTK, G5 Advance), not as the
+    // SF-1 / G5 Basic the unit fell back to.
+    const eff = effectiveLicense(u, kind);
+    const type = eff.downgraded ? eff.premium : canonicalLicenseType(eff.rawType);
     if (type) document.getElementById('licType').value = type;
     populateLicenseUnitList(damageUnitLabel(u));
     document.getElementById('licNote').value = 'Renewal';
@@ -551,6 +554,19 @@ function distributionFields(unit, kind, target) {
         if (kind === 'gps' && !target.end && unit.licenseEndDate) out.licenseEndDate = '';
     }
     if (target.downgraded && isoUnitDate(unit[F.expiredAt]) !== target.expiredAt) out[F.expiredAt] = target.expiredAt;
+    return withOldExpiryCleared(unit, out);
+}
+
+// `gpsLicenseExpiredAt` / `displayLicenseExpiredAt` belong to the licence that ran
+// out. Once the unit gets another licence (a new type or expiry) they are cleared,
+// so a renewed unit never reads as "not renewed" later on.
+function withOldExpiryCleared(unit, fields) {
+    const out = { ...fields };
+    Object.values(_LIC_FIELDS).forEach(F => {
+        if (!unit[F.expiredAt] || F.expiredAt in out) return;
+        const newType = out[F.type] !== undefined && !sameStoredValue(unit[F.type], out[F.type]);
+        if (newType || out[F.end]) out[F.expiredAt] = '';
+    });
     return out;
 }
 
@@ -906,8 +922,15 @@ function saveLicenseStock(event) {
             data.extendsFrom = '';
             if (kindNow && licenseTypeKey(licenseType) === licenseTypeKey(_LIC_FIELDS[kindNow].premium)) {
                 const eff = effectiveLicense(unit, kindNow);
-                const curEnd = isoUnitDate(getLicenseEndDate(unit, kindNow));
-                if (!eff.downgraded && eff.rawType === _LIC_FIELDS[kindNow].premium && curEnd && data.date && curEnd >= data.date) data.extendsFrom = curEnd;
+                // eff.end is the old expiry too when the unit already fell back: a renewal
+                // done in time but typed in later still continues from it.
+                const curEnd = isoUnitDate(eff.end);
+                const curStart = isoUnitDate(kindNow === 'gps' ? (unit.gpsLicenseStartDate || unit.licenseStartDate) : unit.displayLicenseStartDate);
+                // Dated on (or before) the day the current licence began, this is that licence
+                // being written into the ledger, not a renewal of it.
+                const sameLicence = !!curStart && data.date <= curStart;
+                if ((eff.downgraded || eff.rawType === _LIC_FIELDS[kindNow].premium) && curEnd && data.date
+                    && curEnd >= data.date && !sameLicence) data.extendsFrom = curEnd;
             }
         }
 
@@ -1280,12 +1303,14 @@ function cloudDeleteLicense(id) {
     }));
 }
 
-function applyCloudLicenseSnapshot(items) {
+function applyCloudLicenseSnapshot(items, meta) {
     _markLoaded('licenseStock');
     clearRulesBanner('licenseStock');
     console.log(`[cloud] license snapshot received — ${items.length} docs`);
 
     if (_firstLicenseSnapshot && items.length === 0 && globalLicenseStock.length > 0) {
+        // An empty copy on this device says nothing about the cloud: wait for the server.
+        if (meta && meta.fromCache) return;
         console.warn(`[cloud] first license snapshot is empty but local has ${globalLicenseStock.length} — keeping local, re-uploading`);
         _firstLicenseSnapshot = false;
         window.cloud.saveLicenses(globalLicenseStock).catch(err => {
