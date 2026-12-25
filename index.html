@@ -986,64 +986,50 @@
         </div>
 
         <div id="implProfilesPanel" role="tabpanel">
-        <!-- Tractors per implement type, from the Unit Database
-             (renderImplementUseTiles). A tile opens those units. -->
-        <section class="fp-use" id="implUseSection" aria-labelledby="implUseTitle" hidden>
-            <h2 class="fp-use__title" id="implUseTitle">Tractors per implement</h2>
-            <div class="fp-use__grid" id="implUseTiles"></div>
-        </section>
+        <!-- Tractors with no implement in the Unit Database (renderImplementNoneSet) -->
+        <div class="coa-note coa-note--warn coa-note--bar" id="implNoneSet" hidden>
+            <i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span id="implNoneSetText"></span>
+            <button type="button" class="btn btn-secondary btn-sm" id="implNoneSetBtn" onclick="openUnitsForImplement(TOOL_NONE)">Show in Units</button>
+        </div>
 
-        <!-- Implement profiles -->
-        <section class="table-card fp-card" aria-label="Implement profiles">
+        <!-- Implement profiles (2.55.0, like the COA page): pick a group, then an implement; its
+             data stands on the right. Narrow cards get the two picks as selects (implPicks). -->
+        <section class="table-card fp-card" id="implCard" aria-label="Implement profiles">
             <div class="fp-cardbar">
                 <div class="fp-cardbar__tools fp-cardbar__tools--start edit-toolbar">
                     <div class="edit-search">
                         <i class="fas fa-search" aria-hidden="true"></i>
                         <input type="text" id="implementSearch" aria-label="Search implements" placeholder="Search implements...">
                     </div>
-                    <label class="fp-select">
-                        <span class="fp-select__label">Type</span>
-                        <select id="implementTypeFilter" class="form-select form-select--sm" aria-label="Filter by equipment type" onchange="renderImplementsTable()">
-                            <option value="">All types</option>
-                        </select>
-                    </label>
-                    <label class="fp-select">
-                        <span class="fp-select__label">Group</span>
-                        <select id="implementGroupFilter" class="form-select form-select--sm" aria-label="Filter by implement group" onchange="renderImplementsTable()">
-                            <option value="">All groups</option>
-                        </select>
-                    </label>
-                    <span id="implementShown" class="fp-count"></span>
+                    <span id="implementShown" class="fp-count" aria-live="polite"></span>
                 </div>
-                <button class="btn btn-secondary editonly editonly--implements" id="btnGroupSelectedImpl" style="display:none" onclick="setGroupForSelectedImplements()">
-                    <i class="fas fa-layer-group" aria-hidden="true"></i> Set group (<span id="groupImplCount">0</span>)
-                </button>
-                <button class="btn btn-danger" id="btnDeleteSelectedImpl" style="display:none" onclick="deleteSelectedImplements()">
-                    <i class="fas fa-trash" aria-hidden="true"></i> Delete Selected (<span id="selectedImplCount">0</span>)
-                </button>
+                <div class="impl-bulk">
+                    <button class="btn btn-secondary editonly editonly--implements" id="btnGroupSelectedImpl" style="display:none" onclick="setGroupForSelectedImplements()">
+                        <i class="fas fa-layer-group" aria-hidden="true"></i> <span>Set group (<span id="groupImplCount">0</span>)</span>
+                    </button>
+                    <button class="btn btn-danger" id="btnDeleteSelectedImpl" style="display:none" onclick="deleteSelectedImplements()">
+                        <i class="fas fa-trash" aria-hidden="true"></i> <span>Delete selected (<span id="selectedImplCount">0</span>)</span>
+                    </button>
+                </div>
             </div>
-            <div class="table-wrapper" style="max-height:600px;">
-                <table class="data-table table--cardable fp-table" id="implementTable">
-                    <thead>
-                        <tr>
-                            <th class="col-check"><input type="checkbox" id="selectAllImpl" aria-label="Select all implements" onchange="toggleSelectAllImplements()"></th>
-                            <th>No</th>
-                            <th>Profile</th>
-                            <th>Brand</th>
-                            <th>Type</th>
-                            <th>Group</th>
-                            <th>Code</th>
-                            <th>Width</th>
-                            <th title="Actual units per PT">Units</th>
-                            <th>Operation</th>
-                            <th>Connecting type</th>
-                            <th>Chart of account</th>
-                            <th class="col-actions"><span class="fp-sr">Actions</span></th>
-                        </tr>
-                    </thead>
-                    <tbody id="implementBody"></tbody>
-                </table>
+            <div class="coa-picks" id="implPicks">
+                <div class="coa-picks__row"><label for="implementGroupFilter">Group</label>
+                    <select class="form-select" id="implementGroupFilter" onchange="pickImplementGroup(this.value)"></select></div>
+                <div class="coa-picks__row"><label for="implementPick">Implement</label>
+                    <select class="form-select" id="implementPick" onchange="pickImplement(this.value)"></select></div>
             </div>
+            <div class="impl-browse" id="implBrowse">
+                <div class="coa-col" role="group" aria-label="Group">
+                    <div class="coa-col__head"><span>Group</span></div>
+                    <div id="implGroups"></div>
+                </div>
+                <div class="coa-col" role="group" aria-label="Implement">
+                    <div class="coa-col__head impl-list__head"><span class="col-check"><input type="checkbox" id="selectAllImpl" aria-label="Select all listed implements" onchange="toggleSelectAllImplements()"></span><span>Implement</span></div>
+                    <div id="implList"></div>
+                </div>
+                <div class="impl-det" id="implDetail"></div>
+            </div>
+            <p class="coa-none" id="implNone" hidden></p>
         </section>
         </div><!-- /implProfilesPanel -->
 
@@ -1053,7 +1039,7 @@
         <section class="table-card impl-own" id="implOwnSection" aria-labelledby="implOwnTitle">
             <div class="impl-own__head">
                 <div class="impl-own__headtext">
-                    <h2 class="fp-use__title" id="implOwnTitle">Actual implements per PT</h2>
+                    <h2 class="impl-own__title" id="implOwnTitle">Actual implements per PT</h2>
                     <span class="impl-own__sub">Owned = how many units the PT has · On tractor = tractors at that PT using it · Free = Owned − On tractor (in the yard)</span>
                 </div>
                 <div class="impl-own__actions editonly editonly--implements">

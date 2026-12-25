@@ -33,7 +33,7 @@ const { launch, BASE_URL } = require('./_env');
         out.short = [siteShort('PT. Global Papua Abadi'), siteShort('PT. Murni Nusantara Mandiri'), siteShort('Timika')];
         out.cards = [...document.querySelectorAll('.impl-own__card')].map(c => c.querySelector('.impl-own__n').textContent + ' | ' + c.querySelector('.impl-own__split').textContent.replace(/\s+/g, ' ').trim());
         out.negative = !!document.querySelector('#implOwnTable .impl-own__bad');
-        out.unitsCell = document.querySelector('#implementBody td[data-label="Units"]').textContent.replace(/\s+/g, ' ').trim();
+        out.unitsCell = (pickImplement('i1'), [...document.querySelectorAll('.impl-det__owned > div')].map(x => x.textContent));
         // form
         editImplement('i3');
         out.inputs = [...document.querySelectorAll('#implOwnedBox input')].map(i => [i.dataset.site, i.value]);
@@ -53,7 +53,7 @@ const { launch, BASE_URL } = require('./_env');
     t('singkatan PT', R.short, ['GPA', 'MNM', 'Timika']);
     t('kartu per PT: dimiliki · terpasang · free', R.cards, ['12 | 2 on tractor · 10 free', '4 | 1 on tractor · 3 free']);
     t('lebih banyak terpasang daripada dimiliki → ditandai', R.negative, true);
-    t('kolom Units di tabel', R.unitsCell, 'GPA 10 MNM 4');
+    t('detail: jumlah per PT', R.unitsCell, ['PT. Global Papua Abadi10 owned', 'PT. Murni Nusantara Mandiri4 owned']);
     t('form: satu isian per PT', R.inputs, [['PT. Global Papua Abadi', ''], ['PT. Murni Nusantara Mandiri', '']]);
     t('simpan: angka negatif / kosong tidak disimpan', R.savedOwned, { 'PT. Murni Nusantara Mandiri': 3 });
     t('setelah diisi, tanda minus hilang', R.afterNegative, false);

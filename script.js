@@ -963,11 +963,6 @@ function setupEventListeners() {
         const icon = document.querySelector('#compactToggle i');
         if (icon) icon.className = 'fas fa-expand';
     }
-
-    // Close COA dropdowns on outside click
-    document.addEventListener('click', () => {
-        document.querySelectorAll('.coa-cell.open').forEach(el => el.classList.remove('open'));
-    });
 }
 
 // Escape used to reach exactly three of the eighteen modals, even though every

@@ -105,68 +105,38 @@ function updateImplementCount() {
     if (el) el.textContent = `${n} ${n === 1 ? 'profile' : 'profiles'}`;
 }
 
-// ---- Tractors per implement type (Unit Database) ----
-// Keys match the Unit Database's implement filter (toolKeyOf): the type in
-// lower case, or TOOL_NONE for tractors with no implement.
-let _implUseAll = false;
-const IMPL_USE_LIMIT = 11;
-
-function implementUseRows() {
-    const known = _knownImplementBrands();
-    const map = new Map();
-    let none = 0;
-    const tractors = unitsOfGroup(globalData, 'tractor');
-    tractors.forEach(u => {
-        const t = toolPartsOf(u, 'tractor', known).type;
-        if (!t) { none++; return; }
-        const k = t.toLowerCase();
-        const cur = map.get(k) || { key: k, spell: new Map(), count: 0 };
-        cur.count++;
-        cur.spell.set(t, (cur.spell.get(t) || 0) + 1);
-        map.set(k, cur);
+// ---- Tractors per implement (Unit Database) ----
+// Tractors are counted by type + brand, the key the Unit Database filters on,
+// so the number shown here is the number of units its link opens.
+function implementUseKey(d) {
+    const type = _toolNorm(d.equipmentType), brand = type ? _toolNorm(d.brand) : '';
+    return (type || _toolNorm(d.profileName)).toLowerCase() + TOOL_SEP + brand.toLowerCase();
+}
+function implementUseCounts() {
+    const known = _knownImplementBrands(), use = new Map();
+    unitsOfGroup(globalData, 'tractor').forEach(u => {
+        const k = _toolFullKey(u, 'tractor', known);
+        use.set(k, (use.get(k) || 0) + 1);
     });
-    const rows = [...map.values()].map(r => ({ key: r.key, count: r.count, label: _pickLabel(r.spell) }))
-        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-    return { rows, none, total: tractors.length };
+    return use;
 }
-
-function toggleImplementUseAll() {
-    _implUseAll = !_implUseAll;
-    renderImplementUseTiles();
-}
-
-function renderImplementUseTiles() {
-    const sec = document.getElementById('implUseSection');
-    const box = document.getElementById('implUseTiles');
-    if (!sec || !box) return;
-    const { rows, none, total } = implementUseRows();
-    sec.hidden = !total;
-    if (!total) { box.innerHTML = ''; return; }
-    // A tile opens Units filtered to those tractors — for whoever may open Units.
-    const canOpen = canViewView('editUnits');
-    const cut = rows.length > IMPL_USE_LIMIT + 1 && !_implUseAll;
-    const tile = (key, n, label, extra) => {
-        const inner = `<span class="fp-use__n">${n}</span><span class="fp-use__label">${escapeHtml(label)}</span>`;
-        return canOpen
-            ? `<button type="button" class="fp-use__tile${extra}" aria-label="${escapeHtml(label)}: ${n} ${n === 1 ? 'tractor' : 'tractors'}, show them in Units"
-                onclick="openUnitsForImplement(${jsArg(key)})">${inner}</button>`
-            : `<div class="fp-use__tile${extra}">${inner}</div>`;
-    };
-    box.innerHTML = (cut ? rows.slice(0, IMPL_USE_LIMIT) : rows).map(r => tile(r.key, r.count, r.label, '')).join('')
-        + (none ? tile(TOOL_NONE, none, 'No implement set', ' fp-use__tile--warn') : '')
-        + (rows.length > IMPL_USE_LIMIT + 1 ? `<button type="button" class="fp-use__tile fp-use__tile--more" aria-expanded="${_implUseAll}" onclick="toggleImplementUseAll()">${
-            _implUseAll ? 'Show fewer' : `+${rows.length - IMPL_USE_LIMIT} more types`}</button>` : '');
+function renderImplementNoneSet(use) {
+    const n = use.get(TOOL_NONE) || 0;
+    document.getElementById('implNoneSet').hidden = !n;
+    document.getElementById('implNoneSetText').textContent = `${n} ${n === 1 ? 'tractor has' : 'tractors have'} no implement set`;
+    document.getElementById('implNoneSetBtn').hidden = !canViewView('editUnits');
 }
 
 function openUnitsForImplement(key) {
     navigateTo('editUnits');
     if (currentView !== 'editUnits') return;   // no access to Units
     switchEditUnitsGroup('tractor', { persist: false });
+    editToolFilter = '';   // setEditToolFilter switches a filter that is already on back off
     setEditToolFilter(key);
 }
 
 // Unit snapshots change the tractor counts.
-document.addEventListener('ot:data', () => { if (currentView === 'implements') { renderImplementUseTiles(); if (!_implOwnEdit) renderImplementOwned(); } });
+document.addEventListener('ot:data', () => { if (currentView === 'implements') { renderImplementDetail(); if (!_implOwnEdit) renderImplementOwned(); } });
 
 // ---- Actual implements per PT (2.21.0) ----
 // Each implement profile records how many units every PT owns (owned:
@@ -374,115 +344,124 @@ function collectImplementOwned() {
     return out;
 }
 
-// Equipment types in the Implements list, for the Type filter.
-// 2.10.7: the Group filter lists the groups in use (and the master list).
-function populateImplementGroupFilter() {
-    const sel = document.getElementById('implementGroupFilter');
-    if (!sel) return;
-    const byKey = new Map();
-    (masterLists.implGroup || []).concat(globalImplements.map(d => d.group)).forEach(g => {
-        g = _toolNorm(g);
-        if (g && !byKey.has(g.toLowerCase())) byKey.set(g.toLowerCase(), g);
-    });
-    const cur = sel.value;
-    sel.innerHTML = '<option value="">All groups</option>' + [...byKey.entries()]
-        .sort((a, b) => a[1].localeCompare(b[1]))
-        .map(([k, g]) => `<option value="${escapeHtml(k)}">${escapeHtml(g)}</option>`).join('')
-        + (globalImplements.some(d => !_toolNorm(d.group)) ? '<option value="__none__">No group yet</option>' : '');
-    sel.value = byKey.has(cur) || cur === '__none__' ? cur : '';
-}
-function populateImplementTypeFilter() {
-    const sel = document.getElementById('implementTypeFilter');
-    if (!sel) return;
-    const byKey = new Map();
-    globalImplements.forEach(d => {
-        const t = _toolNorm(d.equipmentType);
-        if (t && !byKey.has(t.toLowerCase())) byKey.set(t.toLowerCase(), t);
-    });
-    const cur = sel.value;
-    sel.innerHTML = '<option value="">All types</option>' + [...byKey.entries()]
-        .sort((a, b) => a[1].localeCompare(b[1]))
-        .map(([k, t]) => `<option value="${escapeHtml(k)}">${escapeHtml(t)}</option>`).join('');
-    sel.value = byKey.has(cur) ? cur : '';
+// ---- Render: Group › Implement › detail (2.55.0, like the COA page) ----
+// Pick a group, then an implement; everything known about it stands on the
+// right. Narrow cards get the two picks as selects.
+let _implGroupSel = '';   // '' = all groups, IMPL_NO_GROUP, or a group in lower case
+let _implSel = '';        // id of the implement shown
+const IMPL_NO_GROUP = '__none__';
+function _implGroupKey(d) { return _toolNorm(d.group).toLowerCase() || IMPL_NO_GROUP; }
+function _implSearchHit(d, q) {
+    return !q || [d.profileName, d.brand, d.equipmentType, d.group, d.code, d.operation, d.connectingType, d.workingWidth,
+        ...(d.chartOfAccounts || []).map(coaText)].join(' ').toLowerCase().includes(q);
 }
 
-// ---- Render ----
 function renderImplementsTable() {
     if (currentView === 'coa' && typeof renderCoaView === 'function') renderCoaView();
     updateImplementCount();
-    renderImplementUseTiles();
     if (!_implOwnEdit) renderImplementOwned();   // typed counts survive a redraw
-    populateImplementTypeFilter();
-    populateImplementGroupFilter();
-    // A re-render (search, filter, a cloud snapshot) draws fresh, unticked
-    // rows — so the selection is dropped with them. Re-reading the OLD boxes
-    // here kept "Delete selected" armed for rows no longer on screen.
-    document.querySelectorAll('.impl-check').forEach(cb => { cb.checked = false; });
-    selectedImplementIds.clear();
+
+    const q = (document.getElementById('implementSearch')?.value || '').toLowerCase().trim();
+    const hits = globalImplements.filter(d => _implSearchHit(d, q))
+        .sort((a, b) => String(a.profileName || '').localeCompare(String(b.profileName || '')));
+    const groups = new Map();
+    hits.forEach(d => {
+        const k = _implGroupKey(d);
+        const g = groups.get(k) || { key: k, label: _toolNorm(d.group) || 'No group yet', n: 0 };
+        g.n++;
+        groups.set(k, g);
+    });
+    // A pick that is no longer there falls back: the group to all, the implement to the first one.
+    if (!groups.has(_implGroupSel)) _implGroupSel = '';
+    const rows = _implGroupSel ? hits.filter(d => _implGroupKey(d) === _implGroupSel) : hits;
+    if (!rows.some(d => d.id === _implSel)) _implSel = rows.length ? rows[0].id : '';
+
+    document.getElementById('implementShown').textContent = `${hits.length} implement${hits.length === 1 ? '' : 's'}`;
+    const none = document.getElementById('implNone');
+    none.hidden = !!hits.length;
+    none.innerHTML = globalImplements.length ? 'No implements match your search.'
+        : `No implements yet.${hasAccess('implements', 'edit') ? ' Click <strong>Add implement</strong> to get started.' : ''}`;
+    ['implPicks', 'implBrowse'].forEach(id => { document.getElementById(id).hidden = !hits.length; });
+
+    const cols = [{ key: '', label: 'All groups', n: hits.length }, ...[...groups.values()].sort((a, b) =>
+        (a.key === IMPL_NO_GROUP) - (b.key === IMPL_NO_GROUP) || a.label.localeCompare(b.label))];
+    document.getElementById('implGroups').innerHTML = cols.map(g => `
+        <button type="button" class="coa-col__item" data-impl-group="${escapeHtml(g.key)}" aria-pressed="${g.key === _implGroupSel}" onclick="pickImplementGroup(${jsArg(g.key)})"><span class="coa-col__name">${escapeHtml(g.label)}</span><small>${g.n}</small></button>`).join('');
+    document.getElementById('implementGroupFilter').innerHTML = cols.map(g =>
+        `<option value="${escapeHtml(g.key)}"${g.key === _implGroupSel ? ' selected' : ''}>${escapeHtml(g.label)} (${g.n})</option>`).join('');
+    document.getElementById('implementPick').innerHTML = rows.map(d =>
+        `<option value="${escapeHtml(d.id)}"${d.id === _implSel ? ' selected' : ''}>${escapeHtml([d.profileName, d.code].filter(Boolean).join(' · ') || '—')}</option>`).join('');
+    if (!hasAccess('implements', 'edit')) selectedImplementIds.clear();
+    // A tick stays while its row is listed. One that is no longer on screen is dropped, so "Delete
+    // selected" never holds an implement nobody can see.
+    document.getElementById('implList').innerHTML = rows.map(d => `
+        <div class="impl-row"><span class="col-check"><input type="checkbox" class="impl-check" data-id="${escapeHtml(d.id)}" aria-label="Select ${escapeHtml(d.profileName || 'implement')}"${selectedImplementIds.has(d.id) ? ' checked' : ''} onchange="updateSelectedImplementCount()"></span>
+            <button type="button" class="coa-col__item" data-impl-id="${escapeHtml(d.id)}" aria-pressed="${d.id === _implSel}" onclick="pickImplement(${jsArg(d.id)})"><span class="coa-col__name">${escapeHtml(d.profileName || '—')}${d.brand ? `<span class="impl-row__brand">${escapeHtml(d.brand)}</span>` : ''}</span><small>${escapeHtml(d.code || '')}</small></button></div>`).join('');
     updateSelectedImplementCount();
+    renderImplementDetail();
+}
 
-    const selectAllBox = document.getElementById('selectAllImpl');
-    if (selectAllBox) selectAllBox.checked = false;
-
-    const query = (document.getElementById('implementSearch')?.value || '').toLowerCase().trim();
-    const typeVal = document.getElementById('implementTypeFilter')?.value || '';
-    const groupVal = document.getElementById('implementGroupFilter')?.value || '';
-    const rows = globalImplements.filter(d =>
-        (!typeVal || _toolNorm(d.equipmentType).toLowerCase() === typeVal)
-        && (!groupVal || (groupVal === '__none__' ? !_toolNorm(d.group) : _toolNorm(d.group).toLowerCase() === groupVal))
-        && (!query || `${d.profileName} ${d.brand || ''} ${d.equipmentType} ${d.group || ''} ${d.code || ''} ${d.operation} ${d.connectingType} ${d.workingWidth}`
-            .toLowerCase().includes(query)));
-    const shown = document.getElementById('implementShown');
-    if (shown) shown.textContent = rows.length === globalImplements.length ? '' : `${rows.length} of ${globalImplements.length}`;
-
-    const tbody = document.getElementById('implementBody');
-    if (!tbody) return;
-
-    if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;padding:24px;color:var(--text-secondary)">${
-            query || typeVal || groupVal ? 'No implements match your search'
-                  : 'No implements yet. Click <strong>Add implement</strong> to get started.'
-        }</td></tr>`;
-        return;
-    }
-
-    tbody.innerHTML = rows.map((d, i) => {
-        const coaList = (Array.isArray(d.chartOfAccounts) ? d.chartOfAccounts.filter(Boolean) : []).map(coaText);
-        let coaCell;
-        if (!coaList.length) {
-            coaCell = '<span style="color:var(--text-light);font-size:11px">—</span>';
-        } else if (coaList.length === 1) {
-            coaCell = `<span class="badge badge-cat" style="font-size:10px">${escapeHtml(coaList[0])}</span>`;
-        } else {
-            const first = `<span class="badge badge-cat" style="font-size:10px">${escapeHtml(coaList[0])}</span>`;
-            const rest = coaList.slice(1).map(c => `<span class="badge badge-cat" style="font-size:10px;margin:2px 0">${escapeHtml(c)}</span>`).join('');
-            coaCell = `<div class="coa-cell">${first}<span class="coa-more" onclick="this.parentElement.classList.toggle('open');event.stopPropagation()">+${coaList.length - 1} more</span><div class="coa-dropdown">${rest}</div></div>`;
-        }
-        return `
-        <tr>
-            <td class="col-check"><input type="checkbox" class="impl-check" data-id="${escapeHtml(d.id)}" onchange="updateSelectedImplementCount()"></td>
-            <td>${i + 1}</td>
-            <td data-label="Profile Name"><strong>${escapeHtml(d.profileName)}</strong>${typeof m3ImplementChip === 'function' ? m3ImplementChip(d) : ''}</td>
-            <td data-label="Brand" class="fp-muted">${escapeHtml(d.brand || '') || '—'}</td>
-            <td data-label="Equipment Type">${_toolNorm(d.equipmentType) ? `<span class="fp-chip fp-chip--neutral">${escapeHtml(_toolNorm(d.equipmentType))}</span>` : '<span class="fp-muted">—</span>'}</td>
-            <td data-label="Implement Group">${_toolNorm(d.group) ? `<span class="fp-chip impl-group-chip">${escapeHtml(_toolNorm(d.group))}</span>` : '<span class="fp-muted">—</span>'}</td>
-            <td data-label="Code">${escapeHtml(d.code || '')}</td>
-            <td data-label="Working Width">${escapeHtml(d.workingWidth)}</td>
-            <td data-label="Units" class="impl-units-cell">${(() => {
-                const parts = implSites().map(s => [s, ownedOf(d, s)]).filter(x => x[1]);
-                return parts.length ? parts.map(([s, n]) => `<span class="fp-chip fp-chip--neutral" title="${escapeHtml(s)}">${escapeHtml(siteShort(s))} ${n}</span>`).join(' ') : '<span class="fp-muted">—</span>';
-            })()}</td>
-            <td data-label="Operation">${escapeHtml(d.operation)}</td>
-            <td data-label="Connecting Type">${escapeHtml(d.connectingType)}</td>
-            <td data-label="Chart of Account" style="max-width:240px;white-space:nowrap">${coaCell}</td>
-            <td class="col-actions">
-                <div class="row-actions">
-                    <button class="btn btn-secondary" title="Edit" aria-label="Edit ${escapeHtml(d.profileName || 'implement')}" onclick="editImplement(${jsArg(d.id)})"><i class="fas fa-pen" aria-hidden="true"></i></button>
-                    <button class="btn btn-secondary" title="Delete" aria-label="Delete ${escapeHtml(d.profileName || 'implement')}" onclick="deleteImplement(${jsArg(d.id)})"><i class="fas fa-trash" style="color:var(--danger)" aria-hidden="true"></i></button>
-                </div>
-            </td>
-        </tr>`;
+function renderImplementDetail() {
+    const box = document.getElementById('implDetail');
+    if (!box) return;
+    const use = implementUseCounts();
+    renderImplementNoneSet(use);
+    const d = globalImplements.find(x => x.id === _implSel);
+    if (!d) { box.innerHTML = ''; return; }
+    const row = (label, value) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || '') || '<span class="fp-muted">—</span>'}</dd></div>`;
+    const name = escapeHtml(d.profileName || 'implement');
+    const owned = implSites().map(s => [s, ownedOf(d, s)]).filter(x => x[1]);
+    const key = implementUseKey(d), n = use.get(key) || 0;
+    const useText = n ? `${n} ${n === 1 ? 'tractor uses' : 'tractors use'} this` : 'No tractor uses this';
+    const coa = [...new Set((Array.isArray(d.chartOfAccounts) ? d.chartOfAccounts : []).filter(Boolean))].map(c => {
+        const chip = !coaReady() ? '' : !coaHas(c) ? 'Old format' : coaCurrent.inactive.includes(c) ? 'Inactive' : '';
+        return `<li>${coaHas(c) ? `<strong class="coa-code">${escapeHtml(c)}</strong> ${escapeHtml(coaName(coaCurrent, c, 'o'))}` : escapeHtml(c)}${chip ? ` <span class="fp-chip fp-chip--neutral">${chip}</span>` : ''}</li>`;
     }).join('');
+    box.innerHTML = `
+        <div class="impl-det__head">
+            <div class="impl-det__name">
+                <h2>${escapeHtml(d.profileName || '—')}${typeof m3ImplementChip === 'function' ? m3ImplementChip(d) : ''}</h2>
+                <span>${escapeHtml([d.brand, _toolNorm(d.equipmentType)].filter(Boolean).join(' · '))}</span>
+            </div>
+            ${hasAccess('implements', 'edit') ? `<div class="row-actions row-actions--labeled">
+                <button type="button" class="btn btn-secondary" aria-label="Edit ${name}" onclick="editImplement(${jsArg(d.id)})"><i class="fas fa-pen" aria-hidden="true"></i> Edit</button>
+                <button type="button" class="btn btn-secondary impl-det__del" aria-label="Delete ${name}" onclick="deleteImplement(${jsArg(d.id)})"><i class="fas fa-trash" aria-hidden="true"></i> Delete</button>
+            </div>` : ''}
+        </div>
+        <h3>Specification</h3>
+        <dl class="impl-det__list">${IMPLEMENT_FIELDS.filter(f => !['profileName', 'brand', 'equipmentType'].includes(f.key))
+            .map(f => row(f.key === 'group' ? 'Group' : f.label, f.key === 'group' ? _toolNorm(d.group) : d[f.key])).join('')}</dl>
+        <h3>Units and tractors</h3>
+        ${owned.length ? `<dl class="impl-det__list impl-det__owned">${owned.map(([s, c]) => row(s, `${c} owned`)).join('')}</dl>` : '<p class="fp-muted">No actual units entered yet</p>'}
+        <p class="impl-det__use">${n && canViewView('editUnits')
+            ? `<button type="button" onclick="openUnitsForImplement(${jsArg(key)})">${useText}, show in Units</button>` : escapeHtml(useText)}</p>
+        <h3>Chart of account</h3>
+        ${coa ? `<ul class="impl-det__coa">${coa}</ul>` : '<p class="fp-muted">No code picked yet</p>'}`;
+}
+
+function pickImplementGroup(key) {
+    _implGroupSel = key;
+    _implSel = '';
+    _implRedrawKeepFocus('implementGroupFilter', 'implGroup', key);
+}
+function pickImplement(id) {
+    _implSel = id;
+    _implRedrawKeepFocus('implementPick', 'implId', id);
+}
+// The lists are drawn again: give the keyboard its place back.
+function _implRedrawKeepFocus(selectId, data, value) {
+    const inSelect = document.activeElement && document.activeElement.id === selectId;
+    renderImplementsTable();
+    const el = inSelect ? document.getElementById(selectId)
+        : [...document.querySelectorAll('#implBrowse .coa-col__item')].find(b => b.dataset[data] === value);
+    if (el) el.focus({ preventScroll: true });
+}
+// After saving: show that implement, also when it moved to another group or the search hides it.
+function showImplementInList(d) {
+    const search = document.getElementById('implementSearch');
+    if (search && !_implSearchHit(d, search.value.toLowerCase().trim())) search.value = '';
+    if (_implGroupSel) _implGroupSel = _implGroupKey(d);
+    _implSel = d.id;
 }
 
 // ---- Selection ----
@@ -524,6 +503,7 @@ function setGroupForSelectedImplements() {
         logEvent({ action: 'update', unitId: imp.id, unitName: `[Implement] ${imp.profileName || ''}`, field: 'Implement Group', before: imp.group || '', after: r.value });
     });
     saveImplements();
+    selectedImplementIds.clear();
     renderImplementsTable();
     showToast(r.value ? `${imps.length} implement(s) put in "${r.value}"` : `Group cleared on ${imps.length} implement(s)`, 'success');
 }
@@ -669,6 +649,8 @@ function saveImplement(event) {
         showToast(`Implement "${newImp.profileName}" added`, 'success');
     }
 
+    const saved = id ? globalImplements.find(d => d.id === id) : globalImplements[globalImplements.length - 1];
+    if (saved) showImplementInList(saved);
     closeImplementModal();
     renderImplementsTable();
 }
