@@ -65,6 +65,20 @@ function _onSnapshotWithPending(ref, callback, onError) {
     }, onError);
 }
 
+// A listener that also says where the list came from: callback(list, { fromCache }).
+// fromCache = this device's own copy, not (yet) confirmed by the server. When only
+// that changes, list is null, so nothing is redrawn for it.
+function _onSnapshotWithSource(ref, callback, onError) {
+    let last = null;
+    return onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+        const fromCache = snap.metadata.fromCache;
+        const changed = last === null || snap.docChanges().length > 0;
+        if (!changed && fromCache === last) return;
+        last = fromCache;
+        callback(changed ? snap.docs.map(withDocId) : null, { fromCache });
+    }, onError);
+}
+
 const firebaseConfig = {
     apiKey: "AIzaSyB0rZdvv44jDErvA6dGCrivyueY-2UB-Mw",
     authDomain: "ot-monitoring-tractor.firebaseapp.com",
@@ -854,9 +868,9 @@ window.cloud = {
         return snap.docs.map(withDocId);
     },
     subscribeUnits(callback, errorCallback, group) {
-        return onSnapshot(
+        return _onSnapshotWithSource(
             groupQuery(UNITS_COL, group),
-            snap => callback(snap.docs.map(withDocId)),
+            callback,
             err => {
                 console.error('[cloud] units subscription error:', err);
                 if (errorCallback) errorCallback(err);
@@ -943,9 +957,9 @@ window.cloud = {
         return snap.docs.map(withDocId);
     },
     subscribeLicenses(callback, errorCallback) {
-        return onSnapshot(
+        return _onSnapshotWithSource(
             collection(db, LICENSE_COL),
-            snap => callback(snap.docs.map(withDocId)),
+            callback,
             err => {
                 console.error('[cloud] license subscription error:', err);
                 if (errorCallback) errorCallback(err);

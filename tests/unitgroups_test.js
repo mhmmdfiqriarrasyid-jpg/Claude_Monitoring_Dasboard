@@ -53,6 +53,8 @@ const golden = JSON.parse(UI_LABELS_EN.reduce((s, [a, b]) => s.split(a).join(b),
     (_, r) => `data-reason=\\"${r}\\" onclick=\\"showBreakdownPopover(event, this.dataset.reason)\\"`)
   .replace(/onclick=\\"(showUnitProfile|showHistory|editUnit|deleteUnit|triggerAttachUpload)\('([^']*)'\)\\"/g,
     (_, fn, arg) => `onclick=\\"${fn}(&quot;${arg}&quot;)\\"`)));
+//  - 2.55.1: suntingan mengirim kolom yang diubah saja, jadi nama tidak lagi ikut.
+golden.inlineWrites.flat().forEach(u => { delete u.name; });
 //  - Desain F (Soft UI): token warna diganti, jadi warna yang direkam ikut
 //    berganti — dan hanya warna. Setiap hex lama dipetakan ke nilai token
 //    yang kini menggambarnya, PER rekaman: grafik memakai palet grafik F
@@ -456,7 +458,7 @@ const SETUP = `(() => {
         t('DC1: komponen alat berat kosong tampil "belum diisi"', R.blankShown, '');
         t('DC1: select John Deere dinonaktifkan untuk alat berat', R.jdDisabled, true);
         t('DC1: simpan alat berat tidak mengirim satu pun kolom John Deere', R.dc1NoJd, []);
-        t('DC1: komponen yang belum diisi tidak dipalsukan jadi Good/Breakdown', R.dc1BlankKept, ['', '']);
+        t('DC1: komponen yang belum diisi tidak dipalsukan jadi Good/Breakdown', R.dc1BlankKept, [undefined, undefined]);   // 2.55.1: tidak disentuh = tidak dikirim
         t('DC1: komponen yang belum diisi tidak menimbulkan riwayat', R.dc1NoCompHistory, 0);
         t('DC1: tidak ada riwayat perubahan komponen John Deere', R.dc1History, 0);
         t('DC6: alat berat baru berstatus Breakdown tetap masuk kelompoknya', R.dc6Group, 'heavy');

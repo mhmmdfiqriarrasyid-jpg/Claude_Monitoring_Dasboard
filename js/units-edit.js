@@ -2073,14 +2073,20 @@ function effectiveLicense(unit, kind) {
 // SF-RTK → SF-1, G5 Advance → G5 Basic, clearing the expiry date because the
 // fallback tier has none. The premium tier is not lost — it stays in the
 // licence-stock ledger, and recording a new Distribusi restores it with fresh
-// dates. Idempotent: once a unit reads SF-1 it no longer matches.
+// dates. A unit that fell back while the ledger holds a valid renewal is put on
+// that renewal instead. Idempotent: once written, neither case matches again.
 let _downgradeScanQueued = false;
 function scheduleExpiredLicenseDowngrades() {
     if (_downgradeScanQueued) return;
     _downgradeScanQueued = true;
     // Deferred so it runs outside applyCloudUnitsSnapshot's suppressCloudWrites
     // window — otherwise the change would never reach Firestore.
-    setTimeout(() => { _downgradeScanQueued = false; applyExpiredLicenseDowngrades(); }, 0);
+    setTimeout(() => {
+        _downgradeScanQueued = false;
+        // Not from a copy kept on this device: the licence may have been renewed since
+        // on another one. The listeners schedule this again once the server confirms.
+        if (_unitsConfirmed && _licensesConfirmed) applyExpiredLicenseDowngrades();
+    }, 0);
 }
 
 function applyExpiredLicenseDowngrades() {
@@ -2089,37 +2095,46 @@ function applyExpiredLicenseDowngrades() {
     // A device copy reloaded when an account limit changed may be weeks old:
     // writing whole units from it would undo newer changes in the cloud.
     if (_unitsFromDeviceOnly) return 0;
-    let n = 0;
+    let down = 0, renewed = 0;
+    const ledger = new Map(licenseSyncPlan().rows.map(r => [r.key, r]));
     globalData.slice().forEach(u => {
         // SF/G5 licences are John Deere only — and a unit of unreadable group
         // is not known to be one.
         if (isHeavy(u) || hasUnreadableGroup(u)) return;
         const fields = {};
-        // Only a date written as YYYY-MM-DD is trusted enough to act on: a
-        // stored '01/10/2026' reads month-first, looks expired, and would
-        // downgrade a licence that is still valid — permanently.
-        if (u.gpsLicense === 'SF-RTK' && isoDistributionDate(getLicenseEndDate(u, 'gps')) &&
-            getExpiryStatus(getLicenseEndDate(u, 'gps')).kind === 'expired') {
-            fields.gpsLicense = 'SF-1';
+        let back = false;
+        Object.keys(_LIC_FIELDS).forEach(kind => {
+            const F = _LIC_FIELDS[kind];
+            const eff = effectiveLicense(u, kind);
+            if (!eff.downgraded) return;
+            // The ledger already holds a renewal that is still valid (recorded by someone
+            // who may not edit units, or lost from the unit): the licence is not out.
+            const row = ledger.get(u.id + '|' + kind);
+            if (row && row.status === 'update' && row.target.type === F.premium) {
+                Object.assign(fields, row.fields);
+                back = true;
+                return;
+            }
+            // Only a date written as YYYY-MM-DD is trusted enough to act on: a
+            // stored '01/10/2026' reads month-first, looks expired, and would
+            // downgrade a licence that is still valid — permanently.
+            if (eff.rawType !== F.premium || !isoDistributionDate(eff.end)) return;
+            fields[F.type] = F.fallback;
             // Keep the expiry that caused the downgrade. Blanking it outright
             // destroyed the only record of when the premium tier ran out, and
             // the only way to tell a unit that was downgraded from one that
             // never held a premium licence at all.
-            fields.gpsLicenseExpiredAt = getLicenseEndDate(u, 'gps');
-            fields.gpsLicenseEndDate = '';
+            fields[F.expiredAt] = eff.end;
+            fields[F.end] = '';
             // getLicenseEndDate falls back to the legacy field, so clear it too.
-            if (u.licenseEndDate) fields.licenseEndDate = '';
-        }
-        if (u.licenseDisplay === 'G5 Advance' && isoDistributionDate(getLicenseEndDate(u, 'display')) &&
-            getExpiryStatus(getLicenseEndDate(u, 'display')).kind === 'expired') {
-            fields.licenseDisplay = 'G5 Basic';
-            fields.displayLicenseExpiredAt = getLicenseEndDate(u, 'display');
-            fields.displayLicenseEndDate = '';
-        }
-        if (Object.keys(fields).length && updateUnit(u.id, fields)) n++;
+            if (kind === 'gps' && u.licenseEndDate) fields.licenseEndDate = '';
+        });
+        if (Object.keys(fields).length && updateUnit(u.id, fields)) { if (back) renewed++; else down++; }
     });
+    const n = down + renewed;
     if (n > 0) {
-        showToast(`${n} unit(s) automatically moved to the fallback tier (license expired)`, 'info');
+        if (down) showToast(`${down} unit(s) automatically moved to the fallback tier (license expired)`, 'info');
+        if (renewed) showToast(`${renewed} unit(s) back on SF-RTK / G5 Advance from the renewal in License Stock`, 'success');
         if (currentView === 'editUnits') renderEditTable();
         else if (currentView === 'dashboard') updateDashboard(filteredData);
     }

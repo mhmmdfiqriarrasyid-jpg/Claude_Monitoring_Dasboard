@@ -212,7 +212,10 @@ function renewLicenseFor(unitId, kind) {
     showAddLicenseForm('OUT');
     if (!document.getElementById('licenseModal').classList.contains('open')) return;   // view-only
     document.getElementById('licenseModalTitle').textContent = 'Renew License';
-    const type = canonicalLicenseType(kind === 'display' ? u.licenseDisplay : u.gpsLicense);
+    // A licence that ran out is renewed as what it was (SF-RTK, G5 Advance), not as the
+    // SF-1 / G5 Basic the unit fell back to.
+    const eff = effectiveLicense(u, kind);
+    const type = eff.downgraded ? eff.premium : canonicalLicenseType(eff.rawType);
     if (type) document.getElementById('licType').value = type;
     populateLicenseUnitList(damageUnitLabel(u));
     document.getElementById('licNote').value = 'Renewal';
@@ -486,43 +489,12 @@ function isoUnitDate(v) {
     return d ? toISODate(d) : null;
 }
 
-// 2.49.0: a renewal adds one year to the licence it renews (John Deere's rule): renewed on or
-// before the old expiry, the new one runs a year from that expiry; renewed after it ran out, a
-// year from the renewal. Worked out from the unit's earlier distributions of the same kind, in
-// date order, plus `extendsFrom` — the unit's expiry when the record was made, for a licence
-// that never came from a distribution (typed in the unit, or imported).
-function _licOrder(a, b) {
-    const da = isoDistributionDate(a.date), db = isoDistributionDate(b.date);
-    if (da !== db) return da < db ? -1 : 1;
-    if ((a.createdAt || 0) !== (b.createdAt || 0)) return (a.createdAt || 0) - (b.createdAt || 0);
-    return String(a.id || '') < String(b.id || '') ? -1 : String(a.id || '') > String(b.id || '') ? 1 : 0;
-}
-function distributionEndISO(rec, kind) {
-    const F = _LIC_FIELDS[kind];
-    const start = isoDistributionDate(rec.date);
-    if (!start) return '';
-    const sameUnit = r => (rec.unitId && r.unitId === rec.unitId) || (rec.sn && r.sn && r.sn === rec.sn);
-    const chain = (typeof globalLicenseStock !== 'undefined' ? globalLicenseStock : [])
-        .filter(r => r !== rec && (!rec.id || r.id !== rec.id) && r.txnType === 'OUT' && sameUnit(r)
-            && _licenseKindForType(r.licenseType) === kind && isoDistributionDate(r.date))
-        .concat([rec]).sort(_licOrder);
-    let prevEnd = '';
-    for (const r of chain) {
-        const d = isoDistributionDate(r.date);
-        if (licenseTypeKey(r.licenseType) !== licenseTypeKey(F.premium)) { prevEnd = ''; if (r === rec) return addOneYearISO(d); continue; }
-        let base = prevEnd;
-        const ext = isoDistributionDate(r.extendsFrom);
-        if (ext && ext > base) base = ext;
-        const end = base && base >= d ? addOneYearISO(base) : addOneYearISO(d);
-        if (r === rec) return end;
-        prevEnd = end;
-    }
-    return addOneYearISO(start);
-}
+// Every distribution, first or renewal, runs one year from its own date (owner's rule,
+// 2.55.1): what was left of the licence it renews is not carried over.
 function distributionTarget(rec, kind) {
     const F = _LIC_FIELDS[kind];
     const start = isoDistributionDate(rec.date);
-    const end = distributionEndISO(rec, kind);
+    const end = start ? addOneYearISO(start) : '';
     // The canonical spelling: 'sf-rtk' from a CSV must land as 'SF-RTK', or
     // the unit form's select shows nothing and the auto-downgrade (exact
     // match) never fires.
@@ -551,6 +523,19 @@ function distributionFields(unit, kind, target) {
         if (kind === 'gps' && !target.end && unit.licenseEndDate) out.licenseEndDate = '';
     }
     if (target.downgraded && isoUnitDate(unit[F.expiredAt]) !== target.expiredAt) out[F.expiredAt] = target.expiredAt;
+    return withOldExpiryCleared(unit, out);
+}
+
+// `gpsLicenseExpiredAt` / `displayLicenseExpiredAt` belong to the licence that ran
+// out. Once the unit gets another licence (a new type or expiry) they are cleared,
+// so a renewed unit never reads as "not renewed" later on.
+function withOldExpiryCleared(unit, fields) {
+    const out = { ...fields };
+    Object.values(_LIC_FIELDS).forEach(F => {
+        if (!unit[F.expiredAt] || F.expiredAt in out) return;
+        const newType = out[F.type] !== undefined && !sameStoredValue(unit[F.type], out[F.type]);
+        if (newType || out[F.end]) out[F.expiredAt] = '';
+    });
     return out;
 }
 
@@ -800,7 +785,12 @@ function _drivenBy(rec) {
     if (!kind || !isoDistributionDate(rec.date)) return null;
     const unit = liveUnitFor(rec);
     if (!unit || isHeavy(unit) || hasUnreadableGroup(unit)) return null;
-    return _licenseSyncRow(rec, unit, kind).status === 'sync' ? { rec, unit, kind } : null;
+    const row = _licenseSyncRow(rec, unit, kind);
+    if (row.status === 'sync') return { rec, unit, kind };
+    // Renewed between 2.49.0 and 2.55.0: same type and start date, but a later expiry (it was
+    // counted from the old one). Still this record's licence.
+    return row.status === 'newer' && !row.target.downgraded && isoUnitDate(row.now.end)
+        && !(_LIC_FIELDS[kind].type in row.fields) && !(_LIC_FIELDS[kind].start in row.fields) ? { rec, unit, kind } : null;
 }
 
 // A distribution that set a unit's licence was deleted, moved to another
@@ -898,18 +888,6 @@ function saveLicenseStock(event) {
         data.unitId = unit.id;
         data.unitName = unit.name || '';
         data.sn = unit.sn || '';
-        // 2.49.0: a renewal of a licence still running (or on its last day) continues from its
-        // expiry. Taken when the record is made (or moved to another unit), never on a plain edit:
-        // by then the unit's expiry is this record's own.
-        const kindNow = _licenseKindForType(licenseType);
-        if (!prevRec || prevRec.unitId !== unit.id || _licenseKindForType(prevRec.licenseType) !== kindNow) {
-            data.extendsFrom = '';
-            if (kindNow && licenseTypeKey(licenseType) === licenseTypeKey(_LIC_FIELDS[kindNow].premium)) {
-                const eff = effectiveLicense(unit, kindNow);
-                const curEnd = isoUnitDate(getLicenseEndDate(unit, kindNow));
-                if (!eff.downgraded && eff.rawType === _LIC_FIELDS[kindNow].premium && curEnd && data.date && curEnd >= data.date) data.extendsFrom = curEnd;
-            }
-        }
 
         // Warn (but allow) if distributing more than current remaining stock.
         const sum = computeLicenseSummary()[licenseType];
@@ -973,7 +951,6 @@ function saveLicenseStock(event) {
     if (txnType === 'OUT' && licenseRelevantChange) {
         const kindKey = _licenseKindForType(licenseType);
         const sameTarget = prevDrove && prevUnit.id === data.unitId && prevKind === kindKey;
-        // 2.49.0: the stored record itself, so the renewal chain counts it once (with its extendsFrom).
         const applied = applyDistributedLicenseToUnit(savedRec || { txnType, unitId: data.unitId, licenseType, date: data.date },
                                                       { force: sameTarget });
         const kind = kindKey === 'display' ? 'Display' : 'GPS';
@@ -1280,12 +1257,14 @@ function cloudDeleteLicense(id) {
     }));
 }
 
-function applyCloudLicenseSnapshot(items) {
+function applyCloudLicenseSnapshot(items, meta) {
     _markLoaded('licenseStock');
     clearRulesBanner('licenseStock');
     console.log(`[cloud] license snapshot received — ${items.length} docs`);
 
     if (_firstLicenseSnapshot && items.length === 0 && globalLicenseStock.length > 0) {
+        // An empty copy on this device says nothing about the cloud: wait for the server.
+        if (meta && meta.fromCache) return;
         console.warn(`[cloud] first license snapshot is empty but local has ${globalLicenseStock.length} — keeping local, re-uploading`);
         _firstLicenseSnapshot = false;
         window.cloud.saveLicenses(globalLicenseStock).catch(err => {

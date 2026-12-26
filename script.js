@@ -699,6 +699,9 @@ function applyScopeChange() {
 // Set when the unit list came from this device's copy at a change of account
 // limit, before any cloud snapshot: no automatic unit write may run from it.
 let _unitsFromDeviceOnly = false;
+// True while the list on screen is what the server confirmed, not a copy kept
+// on this device. Automatic licence changes run only when both are.
+let _unitsConfirmed = false, _licensesConfirmed = false;
 
 // Which history rows a limited account may read: rows about a unit (or its
 // damage) of its own group, and rows that are not about a unit group at all
@@ -2695,7 +2698,7 @@ async function handleAttachFileChange(e) {
 
     if (added > 0) {
         saveToStorage(globalData);
-        cloudPushUnits([unit]);
+        cloudPushUnitFields([{ id: unit.id, attachments: unit.attachments }]);
         renderEditTable();
         showToast(`${added} file(s) attached`, 'success');
     }
@@ -2735,7 +2738,7 @@ async function removeAttachment(unitId, attId) {
 
     unit.attachments = (unit.attachments || []).filter(a => a.id !== attId);
     saveToStorage(globalData);
-    cloudPushUnits([unit]);
+    cloudPushUnitFields([{ id: unit.id, attachments: unit.attachments }]);
     renderEditTable();
     showToast('Attachment deleted', 'success');
 }
@@ -2885,6 +2888,18 @@ function guardUnitFields(before, fields, opts) {
     return out;
 }
 
+// What a change writes to the cloud: the named fields, plus the downtime fields
+// trackStatusChange sets with the status. Never the whole unit: a phone working
+// from an old copy would put back what other devices changed since.
+const STATUS_TRACKED_FIELDS = ['breakdownStartedAt', 'downtimeHistory', 'breakdownReason', 'breakdownDamageId'];
+function unitCloudPart(before, unit, fields) {
+    const keys = new Set(Object.keys(fields));
+    if (fields.status !== undefined && fields.status !== before.status) STATUS_TRACKED_FIELDS.forEach(k => keys.add(k));
+    const part = { id: unit.id };
+    keys.forEach(k => { if (unit[k] !== undefined) part[k] = unit[k]; });
+    return part;
+}
+
 function updateUnit(id, fields, opts) {
     if (!canWriteUnits('updateUnit')) return false;
     const idx = globalData.findIndex(d => d.id === id);
@@ -2895,7 +2910,7 @@ function updateUnit(id, fields, opts) {
     // Only a payload the guard emptied is refused; updateUnit(id, {}) keeps
     // today's behaviour.
     if (Object.keys(fields || {}).length && !Object.keys(guarded).length) return false;
-    fields = guarded;
+    fields = withOldExpiryCleared(before, guarded);
     const unit = { ...before, ...fields };
 
     // Downtime tracking when status changes
@@ -2905,7 +2920,7 @@ function updateUnit(id, fields, opts) {
 
     globalData[idx] = unit;
     saveToStorage(globalData);
-    cloudPushUnits([unit]);
+    if (Object.keys(fields).length) cloudPushUnitFields([unitCloudPart(before, unit, fields)]);
     recordChange({ type: 'updated', detail: `Unit "${unit.name}" updated` });
 
     // Log each field change
@@ -2945,7 +2960,7 @@ function bulkUpdateUnitsFromCSV(parsedUnits) {
 
     let updated = 0, unchanged = 0;
     const failed = [];
-    const changedUnits = [];
+    const changedParts = [];
 
     parsedUnits.forEach(p => {
         const existing = bySN.get((p.sn || '').toLowerCase());
@@ -3005,6 +3020,7 @@ function bulkUpdateUnitsFromCSV(parsedUnits) {
             }
         }
 
+        Object.assign(fields, withOldExpiryCleared(before, fields));
         const unit = { ...before, ...fields };
         if (fields.status !== undefined && fields.status !== before.status) {
             trackStatusChange(unit, before.status, fields.status);
@@ -3021,14 +3037,14 @@ function bulkUpdateUnitsFromCSV(parsedUnits) {
                 after: fields[field]
             });
         });
-        changedUnits.push(unit);
+        changedParts.push(unitCloudPart(before, unit, fields));
         updated++;
     });
 
-    if (changedUnits.length > 0) {
+    if (changedParts.length > 0) {
         saveToStorage(globalData);
-        cloudPushUnits(changedUnits);
-        recordChange({ type: 'updated', detail: `${changedUnits.length} unit(s) updated via CSV import` });
+        cloudPushUnitFields(changedParts);
+        recordChange({ type: 'updated', detail: `${changedParts.length} unit(s) updated via CSV import` });
     }
 
     return { updated, unchanged, failed };
@@ -6696,7 +6712,8 @@ async function migrateLocalToCloudIfNeeded() {
     }
 }
 
-function applyCloudUnitsSnapshot(units) {
+function applyCloudUnitsSnapshot(units, meta) {
+    const fromCache = !!(meta && meta.fromCache);
     _markLoaded('units');
     _unitsFromDeviceOnly = false;
     console.log(`[cloud] units snapshot received — ${units.length} docs`);
@@ -6705,6 +6722,8 @@ function applyCloudUnitsSnapshot(units) {
     // wipe — migration may still be in-flight, or this client beat the rest of
     // the team to upload. Re-push our local data and bail out for this round.
     if (_firstUnitsSnapshot && units.length === 0 && globalData.length > 0 && !isUnitScoped()) {
+        // An empty copy on this device says nothing about the cloud: wait for the server.
+        if (fromCache) return;
         console.warn(`[cloud] first units snapshot is empty but local has ${globalData.length} — keeping local, re-uploading`);
         _firstUnitsSnapshot = false;
         window.cloud.saveUnits(globalData).catch(err => {
@@ -6756,7 +6775,7 @@ function applyCloudUnitsSnapshot(units) {
 
     // One-shot license defaults fill — runs only for owner on first load
     // that has units, gated by a localStorage flag so it never repeats.
-    applyLicenseDatesIfNeeded();
+    if (!fromCache) applyLicenseDatesIfNeeded();
 }
 
 function applyCloudImplementsSnapshot(items) {
@@ -6864,7 +6883,9 @@ function applyLicenseDatesIfNeeded() {
 
     console.log(`[license-dates] applying start/end dates to ${updates.length} units...`);
     try { saveToStorage(globalData); } catch (e) {}
-    window.cloud.saveUnits(updates).then(() => {
+    const parts = updates.map(u => ({ id: u.id, gpsLicenseStartDate: u.gpsLicenseStartDate, gpsLicenseEndDate: u.gpsLicenseEndDate }));
+    const send = typeof window.cloud.updateUnitsFields === 'function' ? window.cloud.updateUnitsFields : window.cloud.saveUnits;
+    send.call(window.cloud, parts).then(() => {
         localStorage.setItem(LICENSE_DATES_KEY, '1');
         try {
             logEvent({
@@ -7285,9 +7306,15 @@ let _unitsRetry = 0, _unitsRetryTimer = 0;
 function subscribeUnitsLive() {
     if (!window.cloud || !window.cloud.subscribeUnits) return;
     if (cloudUnitsUnsub) { try { cloudUnitsUnsub(); } catch (_) {} cloudUnitsUnsub = null; }
-    cloudUnitsUnsub = window.cloud.subscribeUnits(list => { _unitsRetry = 0; applyCloudUnitsSnapshot(list); }, unitsListenFailed, scopeQueryGroup());
+    cloudUnitsUnsub = window.cloud.subscribeUnits((list, meta) => {
+        _unitsRetry = 0;
+        _unitsConfirmed = !(meta && meta.fromCache);
+        if (list) applyCloudUnitsSnapshot(list, meta);
+        scheduleExpiredLicenseDowngrades();
+    }, unitsListenFailed, scopeQueryGroup());
 }
 function unitsListenFailed(err) {
+    _unitsConfirmed = false;
     const code = String((err && err.code) || 'unknown').replace(/^firestore\//, '');
     const refused = code === 'permission-denied' || code === 'unauthenticated';
     const dot = document.getElementById('connectionDot'), lbl = document.getElementById('connectionLabel');
@@ -7333,7 +7360,12 @@ function initCloudSync() {
             }, scopeQueryGroup());
         }
         if (window.cloud.subscribeLicenses && unitScopeAllows('tractor')) {
-            cloudLicenseUnsub = window.cloud.subscribeLicenses(applyCloudLicenseSnapshot, err => {
+            cloudLicenseUnsub = window.cloud.subscribeLicenses((list, meta) => {
+                _licensesConfirmed = !(meta && meta.fromCache);
+                if (list) applyCloudLicenseSnapshot(list, meta);
+                scheduleExpiredLicenseDowngrades();
+            }, err => {
+                _licensesConfirmed = false;
                 console.warn('[cloud] license stock offline:', err && err.code);
                 if (err && err.code === 'permission-denied') {
                     showLicenseRulesBanner();
@@ -7651,6 +7683,7 @@ function renewPushToken() {
 function tearDownCloudSync(opts) {
     const sameUser = !!(opts && opts.sameUser);
     _loadedParts.clear();
+    _unitsConfirmed = _licensesConfirmed = false;
     // Photo caches belong to the session: the next account on this browser,
     // or this one later, must fetch what is on the server now.
     try { _wlPhotoCache.clear(); _leaveDocCache.clear(); _dmgPhotoCache.clear(); _dmgAfterCache.clear(); _fuelPhotoCache.clear(); } catch (_) {}

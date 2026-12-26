@@ -51,27 +51,17 @@ const server = require('../functions/licenseReport');
     t('email: HTML di-escape', server.composeEmail([{ name: '<b>x</b>', gpsLicense: 'SF-RTK', gpsLicenseEndDate: day(3) }], []).html.includes('&lt;b&gt;x&lt;/b&gt;'), true);
     t('email: tidak ada yang habis = tidak ada email', server.composeEmail([{ name: 'A', gpsLicense: 'SF-RTK', gpsLicenseEndDate: day(90) }], []), null);
 
-    // ---------- 2.49.0: renew menambah 1 tahun dari masa habis ----------
+    // ---------- 2.55.1: renew selalu 1 tahun dari tanggal renew (sisa masa aktif hangus) ----------
     const chain = await page.evaluate(() => {
-        const R = {};
-        const out = (id, unitId, date, type, extra) => Object.assign({ id, txnType: 'OUT', unitId, licenseType: type || 'SF-RTK', qty: 1, date, createdAt: 1 }, extra || {});
-        globalLicenseStock = [out('a1', 'uA', '2025-12-01'), out('a2', 'uA', '2026-11-20')];
-        R.early = distributionTarget(globalLicenseStock[1], 'gps').end;
-        globalLicenseStock = [out('b1', 'uB', '2025-01-01'), out('b2', 'uB', '2026-02-01')];
-        R.late = distributionTarget(globalLicenseStock[1], 'gps').end;
-        globalLicenseStock = [out('c1', 'uC', '2026-11-27', 'SF-RTK', { extendsFrom: '2026-12-10' })];
-        R.typed = distributionTarget(globalLicenseStock[0], 'gps').end;
-        globalLicenseStock = [out('d1', 'uD', '2025-12-01'), out('d2', 'uD', '2026-11-20'), out('d3', 'uD', '2027-11-01')];
-        R.twice = distributionTarget(globalLicenseStock[2], 'gps').end;
-        globalLicenseStock = [out('e1', 'uE', '2025-12-01'), out('e2', 'uE', '2026-12-01')];
-        R.lastDay = distributionTarget(globalLicenseStock[1], 'gps').end;
-        return R;
+        const end = (type, kind, ...dates) => {
+            globalLicenseStock = dates.map((date, i) => ({ id: 'r' + i, txnType: 'OUT', unitId: 'uA', licenseType: type, qty: 1, date, createdAt: i, extendsFrom: i ? '2027-03-01' : '' }));
+            return distributionTarget(globalLicenseStock[dates.length - 1], kind).end;
+        };
+        return ['SF-RTK/gps', 'G5 Advance/display'].map(x => x.split('/')).map(([t, k]) =>
+            [end(t, k, '2025-12-01', '2026-11-20'), end(t, k, '2025-01-01', '2026-02-01'), end(t, k, '2025-12-01', '2026-12-01')]);
     });
-    t('renew sebelum habis: +1 tahun dari tanggal habis lama', chain.early, '2027-12-01');
-    t('renew setelah habis: +1 tahun dari tanggal renew', chain.late, '2027-02-01');
-    t('renew lisensi yang diketik di unit (extendsFrom)', chain.typed, '2027-12-10');
-    t('dua kali renew lebih awal: berantai', chain.twice, '2028-12-01');
-    t('renew di hari terakhir: masih menyambung', chain.lastDay, '2027-12-01');
+    t('renew SF-RTK: sebelum habis, sesudah habis, hari terakhir', chain[0], ['2027-11-20', '2027-02-01', '2027-12-01']);
+    t('renew G5 Advance: aturan yang sama', chain[1], ['2027-11-20', '2027-02-01', '2027-12-01']);
 
     // ---------- layar pengaturan + tombol ----------
     const ui = await page.evaluate(async () => {

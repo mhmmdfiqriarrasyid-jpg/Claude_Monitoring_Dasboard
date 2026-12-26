@@ -216,7 +216,7 @@ const { launch, BASE_URL } = require('./_env');
           [updateUnit('u_t1', { unitGroup: 'heavy' }, { setGroup: true }), globalData[0].unitGroup], [false, undefined]);
         t('firewall: nilai kelompok ngawur ditolak', updateUnit('u_x1', { unitGroup: 'mining' }, { setGroup: true }), false);
         t('tidak ada tulisan komponen yang lolos ke cloud',
-          unitWrites.flat().some(u => u.id === 'u_x1' && ('gps' in u || 'display' in u || u.cameraAi !== 'Good')), false);
+          unitWrites.flat().some(u => u.id === 'u_x1' && ('gps' in u || 'display' in u || 'cameraAi' in u)), false);
 
         // Form edit dan edit sebaris
         toasts.length = 0;

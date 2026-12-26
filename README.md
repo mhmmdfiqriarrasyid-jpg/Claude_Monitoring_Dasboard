@@ -698,6 +698,14 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   menjadi dropdown (klik atau Enter). Kategori halaman yang sedang dibuka selalu terbuka;
   pilihan diingat per perangkat; kategori yang tertutup menampilkan jumlah badge di dalamnya
   (mis. Team, Purchase, Tickets) agar tidak ada yang terlewat.
+  **2.55.1 — lisensi & data unit tidak mundur** (dijaga `tests/license_lifecycle_test.js`):
+  mengubah unit hanya mengirim kolom yang berubah (dulu seluruh unit, sehingga HP dengan data
+  lama menimpa perubahan perangkat lain). Penurunan otomatis (SF-RTK → SF-1, G5 Advance →
+  G5 Basic) hanya berjalan setelah daftar unit **dan** License Stock dibenarkan server; bila
+  License Stock sudah memuat perpanjangan yang masih berlaku, unit memakai perpanjangan itu.
+  **Renew selalu 1 tahun dari tanggal renew**, juga bila lisensi lama belum habis (sisa masa
+  aktif hangus) — menggantikan aturan 2.49.0. Unit yang sudah terlanjur bertanggal lebih lama
+  tidak dipendekkan otomatis.
   **2.50.0 — Pinned bars**: bar pencarian/filter daftar (Units, Damage, Warehouse, BAST,
   Tickets, Projects, Purchase, Inspection) menempel di atas saat halaman di-scroll — di tablet
   dan desktop, dengan bayangan tipis saat menempel; header tabel menempel tepat di bawahnya.
@@ -706,7 +714,7 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   di kiri. Tombol Simpan di dialog form sudah selalu terlihat di bawah dialog.
   **2.49.1**: lisensi NOT RENEWED tidak masuk *Needs attention* di Dashboard (tetap di
   email License Alert, perhitungan kebutuhan stok, dan tabel Units).
-  **2.49.0 — logika lisensi**: renew menambah 1 tahun **dari tanggal habis lama** bila
+  **2.49.0 — logika lisensi** (aturan tanggal renew diganti di 2.55.1): renew menambah 1 tahun **dari tanggal habis lama** bila
   dilakukan sebelum/di hari habis (setelah habis: dari tanggal renew), berantai dari
   distribusi sebelumnya dan `extendsFrom` (tanggal habis unit saat dicatat). Lisensi
   berlaku sampai akhir tanggal habis ("Last day"). Lisensi premium yang habis dan turun ke
