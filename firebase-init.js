@@ -1555,6 +1555,18 @@ window.cloud = {
         try { await st.mod.deleteObject(st.mod.ref(st.s, path)); }
         catch (err) { if (!err || err.code !== 'storage/object-not-found') throw err; }
     },
+    // 2.55.2: changes one existing record on the server's copy of it (js/pending-edits.js):
+    // merge(server's record) → the record to store. Needs a connection.
+    async mergeRecord(kind, id, merge) {
+        const ref = doc(db, { tickets: TICKETS_COL, projects: PROJECTS_COL }[kind], id);
+        return runTransaction(db, async tx => {
+            const s = await tx.get(ref);
+            if (!s.exists()) throw Object.assign(new Error('no such record'), { code: 'record-missing' });
+            const out = merge(withDocId(s));
+            tx.set(ref, out);
+            return out;
+        });
+    },
     // ---- Tickets (2.30.0) ----
     // reporterUid: only that account's own tickets (no 'view' on the area).
     async saveTicket(rec) { await setDoc(doc(db, TICKETS_COL, rec.id), rec); },

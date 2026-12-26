@@ -1031,6 +1031,7 @@ const MODAL_CLOSERS = {
     stockModal:           'closeStockModal',
     // Not a plain dismissal: an abandoned breakdown reason has to put the
     // inline cell back, or the grid shows a status that was never saved.
+    restoreModeModal:     'closeRestoreMode',
     restoreReportModal:   'closeRestoreReport',
     autoBackupModal:      'closeAutoBackups',
     serverBackupModal:    'closeServerBackups',
@@ -4352,6 +4353,34 @@ async function _mapLimit(items, n, fn) {
 // A restore replaces FOUR collections at once, so it needs edit rights on all
 // of them — gating on editUnits alone let a units-only editor wipe implements,
 // damage records and licence stock.
+// 2.55.2: Merge, Replace or Cancel, each on its own button. It was a browser
+// OK / Cancel box in which Cancel meant "delete the current data".
+let _restoreModeDone = null;
+function askRestoreMode(data) {
+    closeRestoreMode();
+    document.getElementById('restoreModeCount').textContent = `This file holds ${data.units.length} unit${data.units.length === 1 ? '' : 's'}`
+        + `${data.exportedAt ? `, saved ${formatUserTime(data.exportedAt)}` : ''}. The choice applies to every list in the file, not only units.`;
+    document.querySelector('input[name="restoreMode"][value="merge"]').checked = true;
+    syncRestoreMode();
+    document.getElementById('restoreModeModal').classList.add('open');
+    return new Promise(resolve => { _restoreModeDone = resolve; });
+}
+function syncRestoreMode() {
+    const replace = document.querySelector('input[name="restoreMode"]:checked')?.value === 'replace';
+    const b = document.getElementById('restoreModeGo');
+    b.className = `btn ${replace ? 'btn-danger' : 'btn-primary'}`;
+    b.textContent = replace ? 'Replace current data' : 'Add missing records';
+}
+function closeRestoreMode(mode) {   // no mode: cancelled, nothing changes
+    document.getElementById('restoreModeModal').classList.remove('open');
+    const done = _restoreModeDone; _restoreModeDone = null;
+    if (done) done(mode || null);
+}
+function submitRestoreMode(e) {
+    e.preventDefault();
+    closeRestoreMode(document.querySelector('input[name="restoreMode"]:checked')?.value);
+}
+
 function importBackup(file) {
     if (!canCsv('full')) return;
     if (isUnitScoped()) { showToast('Restore is for accounts that see all unit groups', 'warning'); return; }
@@ -4372,12 +4401,9 @@ function importBackup(file) {
                 return;
             }
             splitInlineBackupPhotos(data);
-            const merge = confirm(
-                `Backup contains ${data.units.length} units.\n\n` +
-                `OK     = MERGE (add only what is missing — every record that exists now is kept exactly as it is)\n` +
-                `Cancel = REPLACE (delete current data, load the backup)\n\n` +
-                `This choice applies to ALL collections in the file, not just units.`
-            );
+            const mode = await askRestoreMode(data);
+            if (!mode) return;
+            const merge = mode === 'merge';
             if (merge) {
                 // By id as well as serial number: a unit whose SN was corrected
                 // since the backup has the same id and an old SN, and used to
@@ -7716,6 +7742,7 @@ function tearDownCloudSync(opts) {
     if (cloudTicketsUnsub) { try { cloudTicketsUnsub(); } catch (_) {} cloudTicketsUnsub = null; }
     if (cloudTicketStaffUnsub) { try { cloudTicketStaffUnsub(); } catch (_) {} cloudTicketStaffUnsub = null; }
     tickets = []; ticketStaff = [];
+    resetPendingEdits();
     if (cloudOtJobsUnsub) { try { cloudOtJobsUnsub(); } catch (_) {} cloudOtJobsUnsub = null; }
     projects = [];
     otJobs = [];
@@ -8531,13 +8558,13 @@ async function handleSignOut() {
 // the next person with the browser's developer tools whatever their access.
 // This removes them (and the offline database) after signing out.
 const DEVICE_DATA_KEYS = [STORAGE_KEY, DAMAGE_STORAGE_KEY, IMPLEMENTS_STORAGE_KEY, LICENSE_STORAGE_KEY,
-    BACKUP_RING_KEY, AUDIT_LOG_KEY, PENDING_CHANGES_KEY];
+    BACKUP_RING_KEY, AUDIT_LOG_KEY, PENDING_CHANGES_KEY, 'ot.pendingEdits'];
 async function handleSignOutErase() {
     const ins = inspections.filter(r => insQueuedIds.has(r.id)).length;
     const parts = queuedSummary(ins);
     // 2.45.0: what no list marks goes with the offline database just the same.
     if (_unsent.size) parts.push(`${_unsent.size} save${_unsent.size === 1 ? '' : 's'} in the 'Not sent' list`);
-    if (!parts.length) { if (await cloudHasPendingWrites()) parts.push('other changes made offline'); }
+    if (!parts.length) { if (_peAll().length || await cloudHasPendingWrites()) parts.push('other changes made offline'); }
     else parts.push('any other change made offline');
     if (!confirm('Sign out and erase this app\'s data on this device?\n\n'
         + 'Use this on a shared computer: the records kept here for offline use are removed, so the next person '
@@ -8601,7 +8628,7 @@ async function protectDeviceForScope(uid) {
     if (_unsent.size) { showToast('Resend or discard what is in the \'Not sent\' list — this device then clears the data of the old access', 'warning'); return false; }
     // 2.45.0: checked after the lists (a caller may tear them down meanwhile).
     // At sign-in no list has reported yet, and some collections never do.
-    if (await cloudHasPendingWrites()) return false;
+    if (_peAll().length || await cloudHasPendingWrites()) return false;
     try { localStorage.setItem(DEVICE_SCOPE_TRIED_KEY, want); } catch (_) {}
     const done = await eraseDeviceData();
     if (done) { try { localStorage.setItem(DEVICE_SCOPE_KEY, want); } catch (_) {} }

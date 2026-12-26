@@ -25,6 +25,7 @@ const { launch, BASE_URL } = require('./_env');
         document.createElement = tag => { const el = realCreate(tag); if (tag === 'a') el.click = () => {}; return el; };
         const exportNow = async () => { window.__blob = null; await exportBackup(); return JSON.parse(await window.__blob.text()); };
         let answers = [];
+        window.askRestoreMode = async () => confirm('merge?') ? 'merge' : 'replace';   // 2.55.2: a dialog now, tested in pending_edits_test
         window.confirm = () => answers.length ? answers.shift() : false;
         const toasts = [], history = [];
         window.showToast = m => toasts.push(String(m));

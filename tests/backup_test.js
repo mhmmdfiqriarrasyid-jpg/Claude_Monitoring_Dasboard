@@ -41,6 +41,7 @@ const { launch, BASE_URL } = require('./_env');
             exported = window.__blob ? JSON.parse(await window.__blob.text()) : null;
         };
 
+        window.askRestoreMode = async () => confirm('merge?') ? 'merge' : 'replace';   // 2.55.2: a dialog now, tested in pending_edits_test
         window.confirm = () => false;      // jangan sertakan lampiran
         const toasts = [];
         const realToast = window.showToast;

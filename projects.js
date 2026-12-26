@@ -156,7 +156,7 @@ function _pjTidy(list, kind) {
     return window.DailyCore && DailyCore.tidy ? l.map(r => DailyCore.tidy(r, DailyCore.SHAPES[kind])).filter(Boolean) : l.filter(r => r && typeof r === 'object');
 }
 function applyProjectsSnapshot(list) {
-    projects = _pjTidy(list, 'project').sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    projects = withPendingEdits('projects', _pjTidy(list, 'project')).slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     if (currentView === 'projects') renderProjectsView();
     if (document.getElementById('pjDetailModal')?.classList.contains('open')) {
         const id = document.getElementById('pjDetailModal').dataset.id;
@@ -167,17 +167,23 @@ function applyOtJobsSnapshot(list) {
     otJobs = _pjTidy(list, 'job').sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.updatedAt || 0) - (a.updatedAt || 0));
     if (currentView === 'projects') renderProjectsView();
 }
-function _pjPush(rec, msg, existing, field) {
+// 2.55.2: a change to an existing project goes to the server as that change only, never as this
+// device's whole copy (js/pending-edits.js). base: as in _tkPush.
+function _pjPush(rec, msg, existing, field, base) {
     const i = projects.findIndex(x => x.id === rec.id);
+    let sent;
+    if (existing) { const e = saveEdit('projects', base || existing, rec, i >= 0 ? projects[i] : existing, 'saveProject'); rec = e.rec; sent = e.promise; }
+    else sent = cloudCall('saveProject', rec);
     if (i >= 0) projects[i] = rec; else projects.unshift(rec);
     cloudWrite(
         { action: existing ? 'update' : 'create', unitName: `[Project] ${rec.name}`, field: field || 'Project',
           before: existing ? `${pjStatusLabel(existing.status)} · ${projectProgress(existing).pct}%` : '',
           after: `${pjStatusLabel(rec.status)} · ${projectProgress(rec).pct}%` },
-        cloudCall('saveProject', rec), msg,
+        sent, msg,
         err => {
             console.error('[projects] save failed:', err);
-            showToast(err && err.code === 'permission-denied' ? 'Projects need the new firestore.rules — publish them first' : 'Failed to save the project', 'error');
+            showToast(err && err.code === 'record-gone' ? 'Not saved — the project was deleted meanwhile'
+                : err && err.code === 'permission-denied' ? 'Projects need the new firestore.rules — publish them first' : 'Failed to save the project', 'error');
         });
     if (currentView === 'projects') renderProjectsView();
 }
@@ -294,6 +300,7 @@ function renderProjectsList() {
 }
 
 // ---- Project form ----
+let _pjFormBase = null;   // the project as it was when its form opened
 let _pjDepts = [], _pjUnits = [], _pjMilestones = [], _pjPrIds = [];
 function _pjFillSelects(rec) {
     document.getElementById('pjType').innerHTML = PJ_TYPES.map(t => `<option value="${t.key}">${escapeHtml(t.label)}</option>`).join('');
@@ -339,6 +346,7 @@ function editProject(id) {
     document.getElementById('pjDesc').value = p.description || '';
     document.getElementById('pjRag').value = p.ragOverride || '';
     const t = p.target || {};
+    _pjFormBase = p;
     _pjDepts = (p.departments || []).map(d => ({ ...d }));
     if (!_pjDepts.length) _pjDepts = [{ name: '', pic: '' }];
     _pjUnits = (t.units || []).map(u => ({ ...u }));
@@ -473,7 +481,8 @@ function saveProject(event) {
         updatedAt: Date.now()
     };
     if (status === 'done' && (!existing || existing.status !== 'done')) rec.doneAt = Date.now();
-    _pjPush(rec, existing ? 'Project saved' : 'Project added', existing);
+    _pjPush(rec, existing ? 'Project saved' : 'Project added', existing, '',
+        existing && _pjFormBase && _pjFormBase.id === existing.id ? _pjFormBase : null);
     closeProjectModal();
     showProjectDetail(rec.id);
 }
@@ -611,6 +620,7 @@ function deleteProject(id) {
     if (!p || !canEditProjectRecord(p)) return;
     if (!confirm(`Delete the project "${p.name}" and its updates?\n\nJobs linked to it stay, without the link.`)) return;
     deleteWhPhotos((p.updates || []).flatMap(u => u.photoIds || []), 'pj', p.id);
+    dropPendingEdits('projects', id);
     projects = projects.filter(x => x.id !== id);
     cloudWrite({ action: 'delete', unitName: `[Project] ${p.name}`, field: 'Project', before: pjStatusLabel(p.status), after: '' },
         cloudCall('deleteProject', id), 'Project deleted', err => showToast('Failed to delete the project', 'error'));

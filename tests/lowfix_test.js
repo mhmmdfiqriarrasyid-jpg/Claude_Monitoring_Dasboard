@@ -17,6 +17,7 @@ const { launch, BASE_URL } = require('./_env');
         const toasts = [];
         window.showToast = (m) => { toasts.push(String(m)); };
         let answers = [];
+        window.askRestoreMode = async () => confirm('merge?') ? 'merge' : 'replace';   // 2.55.2: a dialog now, tested in pending_edits_test
         window.confirm = () => answers.length ? answers.shift() : true;
         const ok = () => Promise.resolve();
         const W = { dmgPhoto: [], wlPhoto: [], hist: 0, units: [] };

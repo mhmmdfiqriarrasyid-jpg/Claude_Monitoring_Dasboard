@@ -168,9 +168,15 @@ const QUEUED_NOUN = { workLogs: 'daily report', leaveRequests: 'leave / sick req
     tickets: 'ticket', projects: 'project', otJobs: 'job', purchaseRequests: 'purchase request' };
 let _queuedLast = 0;
 
+const _queuedDocs = {};   // kind -> ids Firestore still holds
 function setQueued(kind, ids) {
     if (!_queued[kind]) return;
-    _queued[kind] = new Set(ids || []);
+    _queuedDocs[kind] = ids || [];
+    refreshQueued(kind);
+}
+// With the edits of tickets and projects that wait beside it (pending-edits.js).
+function refreshQueued(kind) {
+    _queued[kind] = new Set([...(_queuedDocs[kind] || []), ...pendingEditIds(kind)]);
     renderQueuedPill();
 }
 
