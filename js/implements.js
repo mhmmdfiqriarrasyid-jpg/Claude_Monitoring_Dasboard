@@ -270,7 +270,7 @@ function saveImplementOwnedEdit() {
         const idx = globalImplements.indexOf(d);
         if (idx < 0) return;
         globalImplements[idx] = { ...d, owned, updatedAt: Date.now() };
-        cloudPushImplement(globalImplements[idx]);
+        cloudPushImplement(globalImplements[idx], d);
         logEvent({ action: 'update', unitId: d.id, unitName: `[Implement] ${d.profileName}`, field: 'Actual units',
                    before: ownTxt(before), after: ownTxt(owned) });
         n++;
@@ -499,7 +499,7 @@ function setGroupForSelectedImplements() {
         const idx = globalImplements.findIndex(d => d.id === imp.id);
         if (_toolNorm(imp.group) === r.value) return;
         globalImplements[idx] = { ...imp, group: r.value, updatedAt: Date.now() };
-        cloudPushImplement(globalImplements[idx]);
+        cloudPushImplement(globalImplements[idx], imp);
         logEvent({ action: 'update', unitId: imp.id, unitName: `[Implement] ${imp.profileName || ''}`, field: 'Implement Group', before: imp.group || '', after: r.value });
     });
     saveImplements();
@@ -520,11 +520,13 @@ function showAddImplementForm() {
     document.getElementById('implementModal').classList.add('open');
 }
 
+let _implFormBase = null;   // the implement as it was when its form opened
 function editImplement(id) {
     if (!requireEdit('implements')) return;
     const imp = globalImplements.find(d => d.id === id);
     if (!imp) return;
 
+    _implFormBase = imp;
     document.getElementById('implementModalTitle').textContent = 'Edit Implement';
     document.getElementById('editImplementId').value = id;
     IMPLEMENT_FIELDS.forEach(f => {
@@ -581,6 +583,13 @@ function saveImplement(event) {
         const idx = globalImplements.findIndex(d => d.id === id);
         if (idx !== -1) {
             const before = { ...globalImplements[idx] };
+            // 2.55.4: only what this form changed; a field changed elsewhere since it opened stays.
+            const base = _implFormBase && _implFormBase.id === id ? _implFormBase : before;
+            // A PT the form does not show (no longer in the Sites list) keeps its count.
+            const shown = [...document.querySelectorAll('#implOwnedBox input[data-site]')].map(el => el.dataset.site.toLowerCase());
+            Object.entries(base.owned || {}).forEach(([s, n]) => { if (!shown.includes(s.toLowerCase())) data.owned[s] = n; });
+            const merged = mergeFormEdit(base, data, before);
+            Object.keys(data).forEach(k => { data[k] = merged[k] === undefined ? (k === 'owned' ? {} : '') : merged[k]; });
             // Units name an implement by its "Type — Brand" label. Found
             // BEFORE the record changes: afterwards their text no longer
             // resolves to it, and they would read as off-list.
@@ -589,7 +598,7 @@ function saveImplement(event) {
                 ? unitsOfGroup(globalData, 'tractor').filter(u => u.implement && findImplementRecord(u.implement) === oldRec) : [];
             globalImplements[idx] = { ...before, ...data, updatedAt: Date.now() };
             saveImplements();
-            cloudPushImplement(globalImplements[idx]);
+            cloudPushImplement(globalImplements[idx], before);
             if (followers.length && hasAccess('editUnits', 'edit')) {
                 const label = implementOptionLabel(globalImplements[idx]);
                 updateUnitsBatch(new Map(followers.map(u => [u.id, { implement: label }])));

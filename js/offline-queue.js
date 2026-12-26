@@ -163,9 +163,11 @@ function _reopenDamage(snap) {
 // "Sign out & erase" and the automatic device erase deleted them unannounced.
 // ============================================================
 const _queued = { workLogs: new Set(), leaveRequests: new Set(), damages: new Set(),
-    tickets: new Set(), projects: new Set(), otJobs: new Set(), purchaseRequests: new Set() };
+    tickets: new Set(), projects: new Set(), otJobs: new Set(), purchaseRequests: new Set(),
+    inspections: new Set(), inspectionPlans: new Set(), paddocks: new Set() };   // these three: only edits that wait (pending-edits.js)
 const QUEUED_NOUN = { workLogs: 'daily report', leaveRequests: 'leave / sick request', damages: 'damage record',
-    tickets: 'ticket', projects: 'project', otJobs: 'job', purchaseRequests: 'purchase request' };
+    tickets: 'ticket', projects: 'project', otJobs: 'job', purchaseRequests: 'purchase request',
+    inspections: 'inspection check', inspectionPlans: 'inspection schedule', paddocks: 'paddock list change' };
 let _queuedLast = 0;
 
 const _queuedDocs = {};   // kind -> ids Firestore still holds
@@ -174,7 +176,7 @@ function setQueued(kind, ids) {
     _queuedDocs[kind] = ids || [];
     refreshQueued(kind);
 }
-// With the edits of tickets and projects that wait beside it (pending-edits.js).
+// With the edits that wait beside it (pending-edits.js).
 function refreshQueued(kind) {
     _queued[kind] = new Set([...(_queuedDocs[kind] || []), ...pendingEditIds(kind)]);
     renderQueuedPill();

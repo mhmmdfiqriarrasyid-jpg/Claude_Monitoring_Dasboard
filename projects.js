@@ -164,7 +164,7 @@ function applyProjectsSnapshot(list) {
     }
 }
 function applyOtJobsSnapshot(list) {
-    otJobs = _pjTidy(list, 'job').sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.updatedAt || 0) - (a.updatedAt || 0));
+    otJobs = withPendingEdits('otJobs', _pjTidy(list, 'job')).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.updatedAt || 0) - (a.updatedAt || 0));
     if (currentView === 'projects') renderProjectsView();
 }
 // 2.55.2: a change to an existing project goes to the server as that change only, never as this
@@ -187,16 +187,20 @@ function _pjPush(rec, msg, existing, field, base) {
         });
     if (currentView === 'projects') renderProjectsView();
 }
-function _jobPush(rec, msg, existing) {
+let _jobFormBase = null;   // the job as it was when its form opened
+function _jobPush(rec, msg, existing, base) {
     const i = otJobs.findIndex(x => x.id === rec.id);
+    let sent;
+    if (existing) { const e = saveEdit('otJobs', base || existing, rec, i >= 0 ? otJobs[i] : existing, 'saveOtJob'); rec = e.rec; sent = e.promise; }
+    else sent = cloudCall('saveOtJob', rec);
     if (i >= 0) otJobs[i] = rec; else otJobs.unshift(rec);
     cloudWrite(
         { action: existing ? 'update' : 'create', unitId: (rec.units || [])[0]?.id || '', unitName: `[Job] ${rec.category}`, field: rec.date,
           before: existing ? (existing.description || '') : '', after: rec.description || '' },
-        cloudCall('saveOtJob', rec), msg,
+        sent, msg,
         err => {
             console.error('[jobs] save failed:', err);
-            showToast(err && err.code === 'permission-denied' ? 'Jobs need the new firestore.rules — publish them first' : 'Failed to save the job', 'error');
+            showToast(pendingEditRefusal(err) || (err && err.code === 'permission-denied' ? 'Jobs need the new firestore.rules — publish them first' : 'Failed to save the job'), 'error');
         });
     if (currentView === 'projects') renderProjectsView();
 }
@@ -1135,6 +1139,7 @@ function editJob(id) {
     const j = otJobs.find(x => x.id === id);
     if (!j) return;
     if (!canEditProjectRecord(j)) { showToast('Only the person who logged this job can change it', 'warning'); return; }
+    _jobFormBase = j;
     document.getElementById('otJobForm').reset();
     document.getElementById('otJobId').value = j.id;
     document.getElementById('otJobModalTitle').textContent = 'Edit job';
@@ -1311,7 +1316,7 @@ function saveJob(event) {
             }
         }
     }
-    _jobPush(rec, existing ? 'Job saved' : 'Job logged', existing);
+    _jobPush(rec, existing ? 'Job saved' : 'Job logged', existing, existing && _jobFormBase && _jobFormBase.id === existing.id ? _jobFormBase : null);
     _jobFilesRemoved.forEach(path => window.cloud && window.cloud.deleteProjectFile && window.cloud.deleteProjectFile(path, rec.id).catch(() => {}));
     _jobSaved = true;
     // 2.30.1: linked to a ticket — the ticket lists the job, and a finished job offers to resolve it.
@@ -1336,6 +1341,7 @@ function deleteJob(id) {
     deleteWhPhotos(j.photoIds || [], 'pj', j.id);
     (j.files || []).forEach(f => window.cloud && window.cloud.deleteProjectFile && window.cloud.deleteProjectFile(f.path, j.id).catch(() => {}));
     otJobs = otJobs.filter(x => x.id !== id);
+    dropPendingEdits('otJobs', id);
     cloudWrite({ action: 'delete', unitName: `[Job] ${j.category}`, field: j.date, before: j.description || '', after: '' },
         cloudCall('deleteOtJob', id), 'Job deleted', () => showToast('Failed to delete the job', 'error'));
     if (currentView === 'projects') renderProjectsView();

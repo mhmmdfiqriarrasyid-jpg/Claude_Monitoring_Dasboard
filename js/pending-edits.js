@@ -1,4 +1,4 @@
-// @part pending-edits — Tickets, projects and Daily Report checks: an edit changes the server's record, it never replaces it
+// @part pending-edits — Tickets, projects, jobs, purchase requests, paddocks, checks: an edit changes the server's record, it never replaces it
 // ============================================================
 // EDITS THAT DO NOT OVERWRITE OTHERS (2.55.2)
 // ------------------------------------------------------------
@@ -20,6 +20,8 @@ let _peBusy = false, _peAgain = false, _peTimer = null, _peSeq = 0;
 // ---- Merge ----
 const _peObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const _peEmpty = v => v == null || v === '' || v === false || v === 0 || (Array.isArray(v) && !v.length);
+// Not an edit: same value, or both empty (a missing field and the form's ''). A typed 0 over '' is an edit.
+const _peUntouched = (a, b) => _peSame(a, b) || (_peEmpty(a) && _peEmpty(b) && !(a === '' && b === 0) && !(a === 0 && b === ''));
 function _peSame(a, b) {
     if (a === b) return true;
     if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => _peSame(x, b[i]));
@@ -31,7 +33,8 @@ function _peKey(x) {
     if (typeof x === 'string') return 's:' + x;
     if (!_peObj(x)) return null;
     if (x.id) return 'i:' + x.id;
-    if (x.at && x.type) return `e:${x.at}|${x.type}|${x.byUid || x.by || ''}`;
+    if (x.at && (x.type || x.status)) return `e:${x.at}|${x.type || x.status}|${x.byUid || x.by || ''}`;
+    if (x.pid) return 'p:' + x.pid;   // a paddock
     const n = x.sn || x.name || x.label;
     return n ? 'n:' + n : null;
 }
@@ -55,7 +58,7 @@ function _peMergeList(base, next, server) {
 }
 // The server's value with what changed from base to next.
 function mergeEdit(base, next, server) {
-    if (_peSame(base, next) || (_peEmpty(base) && _peEmpty(next))) return server === undefined ? next : server;
+    if (_peUntouched(base, next)) return server === undefined ? next : server;
     if (Array.isArray(next) && Array.isArray(server) && (base == null || Array.isArray(base))) return _peMergeList(base || [], next, server);
     if (_peObj(next) && _peObj(server) && (base == null || _peObj(base))) {
         const b = base || {}, out = { ...server };
@@ -71,9 +74,23 @@ function mergeEdit(base, next, server) {
 // ---- What a plain merge cannot know, per kind ----
 const _PE_TK_ORDER = ['open', 'assigned', 'progress'];
 // The fields a check may touch (firestore.rules approvalKeys), and the inline photos that are moved out of old reports.
-const _PE_WL_CHECK = ['approval', 'approvedBy', 'approvedByEmail', 'approvedAt', 'revisionNote', 'reviewedBy', 'reviewedAt', 'updatedAt', 'photos'];
+const _PE_CHECK = ['approval', 'approvedBy', 'approvedByEmail', 'approvedAt', 'revisionNote', 'reviewedBy', 'reviewedAt', 'updatedAt', 'photos'];
+// Approve / send back (2.55.3 Daily Report, 2.55.4 leave and inspections). Not merged into a
+// record that changed since: nobody approves what they have not read. Then it is refused, with a message.
+function _peCheckKind(shape, apply, name, alsoFree = []) {
+    const free = new Set(_PE_CHECK.concat(alsoFree)), st = r => r.approval || 'pending';
+    return { shape, apply, name,
+        sent: (next, server) => next.approval === server.approval
+            && (next.approval === 'approved' ? next.approvedAt === server.approvedAt : next.reviewedAt === server.reviewedAt),
+        fix(base, next, server) {
+            const same = [...new Set([...Object.keys(base), ...Object.keys(server)])].every(k => free.has(k) || _peSame(base[k], server[k]));
+            const open = st(server) === 'pending' || (next.approval === 'revision' && st(server) === 'approved');
+            if (!same || !open) throw _peChanged();
+        } };
+}
+const _peChanged = () => Object.assign(new Error('the record changed'), { code: 'changed-meanwhile' });
 const PENDING_KINDS = {
-    tickets: { shape: 'ticket', log: 'events', max: 300, apply: () => applyTicketsSnapshot, fix(base, next, server, out) {
+    tickets: { shape: 'ticket', name: n => `A change to ticket ${n.no || ''}`, log: 'events', max: 300, apply: () => applyTicketsSnapshot, fix(base, next, server, out) {
         // Both moved the status: work already finished (or reopened) by someone else is not undone
         // by an edit made before that was known. The edit's note stays in the timeline.
         if (server.status === base.status || next.status === base.status || server.status === next.status && !TK_DONE.includes(next.status)) return;
@@ -81,7 +98,7 @@ const PENDING_KINDS = {
         if (!now && !to) { if (_PE_TK_ORDER.indexOf(server.status) > _PE_TK_ORDER.indexOf(next.status)) out.status = server.status; return; }
         if ((!was && now) || (was && !now && to)) ['status', 'resolution', 'resolvedAt', 'closedAt'].forEach(k => { if (server[k] === undefined) delete out[k]; else out[k] = server[k]; });
     } },
-    projects: { shape: 'project', log: 'updates', max: 300, apply: () => applyProjectsSnapshot, fix(base, next, server, out) {
+    projects: { shape: 'project', name: n => `A change to project "${n.name || ''}"`, log: 'updates', max: 300, apply: () => applyProjectsSnapshot, fix(base, next, server, out) {
         const b = base.target || {}, n = next.target || {}, s = server.target || {}, o = out.target;
         if (b.mode !== n.mode) { out.target = n; return; }   // measured another way now: the new target as it is
         // "Done so far" is a count: what this edit added goes on top of what others added,
@@ -93,17 +110,33 @@ const PENDING_KINDS = {
             if (su.has(k) && !!u.done !== was && !!su.get(k).done === !!u.done) add -= u.done ? 1 : -1; });
         o.done = Math.max(0, Math.min(Number(o.count) || 0, (Number(s.done) || 0) + add));
     } },
-    // 2.55.3: approve / send back a Daily Report. Not merged into a report that changed
-    // since: nobody approves what they have not read. Then it is refused, with a message.
-    workLogs: { shape: 'workLog', apply: () => applyCloudWorkLogsSnapshot, sent: (next, server) => next.approval === server.approval
-            && (next.approval === 'approved' ? next.approvedAt === server.approvedAt : next.reviewedAt === server.reviewedAt),
-        fix(base, next, server) {
-            const st = r => r.approval || 'pending', skip = new Set(_PE_WL_CHECK);
-            const same = [...new Set([...Object.keys(base), ...Object.keys(server)])].every(k => skip.has(k) || _peSame(base[k], server[k]));
-            const open = st(server) === 'pending' || (next.approval === 'revision' && st(server) === 'approved');
-            if (!same || !open) throw Object.assign(new Error('the report changed'), { code: 'changed-meanwhile' });
+    workLogs: _peCheckKind('workLog', () => applyCloudWorkLogsSnapshot, n => `Your check of the Daily Report of ${n.memberName || ''} (${n.date || ''})`),
+    leaveRequests: _peCheckKind('', () => applyCloudLeaveSnapshot, n => `Your check of the leave request of ${n.memberName || ''} (${n.dateFrom || ''})`),
+    inspections: _peCheckKind('', () => list => applyCloudInspectionsSnapshot(list, [...insQueuedIds]), n => `Your check of the inspection of ${n.unitName || ''} (${n.date || ''})`,
+        ['appliedAt', 'appliedBy', 'appliedDamageIds', 'appliedKeys']),
+    inspectionPlans: { apply: () => applyCloudInspectionPlansSnapshot, name: n => `A change to the inspection schedule of ${n.date || ''}` },
+    otJobs: { shape: 'job', apply: () => applyOtJobsSnapshot, name: n => `A change to the job "${n.description || ''}" (${n.date || ''})` },
+    paddocks: { apply: () => applyPaddocksSnapshot, name: n => `A change to the paddocks of ${n.company || ''}`,
+        tidy: r => ({ ...r, items: _normPaddockItems(r.items) }) },
+    purchaseRequests: { apply: () => applyCloudPurchaseSnapshot, name: n => `A change to purchase request ${n.prNo || n.title || ''}`, log: 'statusHistory', max: 50,
+        fix(base, next, server, out) {
+            const moved = next.status !== base.status, theyMoved = server.status !== base.status;
+            // Nobody approves (or rejects) a request that is not the one they read.
+            if (moved && base.status === 'submitted' && _PE_PR_READ.some(k => !_peSame(base[k], server[k]))) throw _peChanged();
+            const receipts = !_peSame(base.receipts || [], next.receipts || []);
+            if (moved && !receipts && theyMoved && server.status !== next.status) throw _peChanged();
+            const others = !_peSame(base.receipts || [], server.receipts || []) || !_peSame(base.items || [], server.items || []);
+            if (!receipts || !(others || theyMoved)) return;
+            // Goods booked in on two devices: what was received is the sum of all receipts, the status follows from it.
+            out.items = (out.items || []).map(it => ({ ...it, receivedQty: (out.receipts || []).reduce((n, rc) => n + (Number(((rc.items || []).find(x => x.itemId === it.id) || {}).qty) || 0), 0) }));
+            out.status = ['cancelled', 'rejected'].includes(server.status) ? server.status
+                : out.items.length && out.items.every(it => it.receivedQty >= (Number(it.qty) || 0)) ? 'received'
+                : out.items.some(it => it.receivedQty > 0) ? 'partial' : (out.poNo || out.poDate ? 'po' : 'approved');
+            const last = (out.statusHistory || [])[(out.statusHistory || []).length - 1] || {};
+            if (last.status !== out.status) out.statusHistory = (out.statusHistory || []).concat([{ status: out.status, at: (Number(next.updatedAt) || 0) + 1, by: last.by || '', note: '' }]);
         } }
 };
+const _PE_PR_READ = ['title', 'company', 'requestType', 'budgetType', 'prDate', 'notes', 'items', 'photoIds'];
 // One edit { base, next } on the server's record. An edit whose log entry is
 // there already was sent before (the answer got lost): it changes nothing.
 function applyPendingEdit(kind, edit, server) {
@@ -113,7 +146,7 @@ function applyPendingEdit(kind, edit, server) {
     const added = (next[K.log] || []).map(_peKey).filter(k => k && !had.has(k));
     if (added.length && added.every(k => there.has(k))) return server;
     const out = mergeEdit(base, next, server);
-    K.fix(base, next, server, out);
+    if (K.fix) K.fix(base, next, server, out);
     if (Array.isArray(out[K.log])) out[K.log] = out[K.log].slice(-K.max);
     out.updatedAt = Math.max(Number(server.updatedAt) || 0, Number(next.updatedAt) || 0);
     return out;
@@ -150,13 +183,44 @@ function saveEdit(kind, base, next, current, wholeSave) {
     base = JSON.parse(JSON.stringify(base)); next = JSON.parse(JSON.stringify(next));
     const id = `${Date.now().toString(36)}-${++_peSeq}-${Math.random().toString(36).slice(2, 7)}`;
     const edit = { id, kind, recId: next.id, uid: myUid(), base, next };
-    const rec = applyPendingEdit(kind, edit, current || base);
+    let rec;
+    try { rec = applyPendingEdit(kind, edit, current || base); } catch (err) { return { rec: current || base, promise: Promise.reject(err) }; }   // changed while it was open here
     // An older firebase-init.js, or no room to keep the edit: the whole record, as before.
     if (typeof (window.cloud && window.cloud.mergeRecord) !== 'function' || !_peStore(_peAll().concat([edit]))) return { rec, promise: cloudCall(wholeSave, rec) };
     const promise = new Promise((resolve, reject) => _peWaiting.set(id, { resolve, reject }));
     refreshQueued(kind);
     flushPendingEdits();
     return { rec, promise };
+}
+// A check (approve / send back) of a record that has an approval.
+function sendCheck(kind, read, rec, wholeSave) {
+    const { promise } = saveEdit(kind, read, rec, read, wholeSave);
+    showPendingEdits(kind);
+    return promise;
+}
+// Why an edit could not be put on the record, or '' when it was refused for another reason.
+function pendingEditRefusal(err) {
+    return err && ['changed-meanwhile', 'record-gone', 'not-found'].includes(err.code) ? `Not saved — ${pendingEditError(err)}` : '';
+}
+// What a form changed, put on the record as it is now (the form may have been open for a while).
+function mergeFormEdit(base, form, current) { return mergeEdit(base, { ...base, ...form }, current); }
+// Devices and implements: only the fields that differ go out (Firestore queues them itself
+// when offline). maps = fields that are a map with one entry per site.
+function saveChangedFields(kind, pairs, wholeSave, maps = []) {
+    if (typeof (window.cloud && window.cloud.updateRecordFields) !== 'function')
+        return Promise.all(pairs.map(([, after]) => cloudCall(wholeSave, after)));   // an older firebase-init.js
+    const items = pairs.map(([before, after, always = []]) => {
+        const it = { id: after.id, fields: { updatedAt: after.updatedAt || Date.now() }, maps: {} };
+        Object.keys(after).forEach(k => {
+            if (k === 'id' || after[k] === undefined || (!always.includes(k) && _peUntouched(before[k], after[k]))) return;
+            if (!maps.includes(k)) { it.fields[k] = after[k]; return; }
+            const b = before[k] || {}, a = after[k] || {}, m = {};
+            new Set([...Object.keys(b), ...Object.keys(a)]).forEach(e => { if (!_peSame(b[e], a[e])) m[e] = a[e] === undefined ? null : a[e]; });
+            if (Object.keys(m).length) it.maps[k] = m;
+        });
+        return it;
+    });
+    return cloudCall('updateRecordFields', kind, items);
 }
 function dropPendingEdits(kind, recId) {
     _peStore(_peAll().filter(e => !(e.kind === kind && e.recId === recId && e.uid === myUid())));
@@ -172,7 +236,8 @@ function _peSoon(ms) {
 const _PE_FINAL = ['permission-denied', 'invalid-argument', 'record-gone', 'not-found', 'failed-merge', 'changed-meanwhile'];
 async function _peSend(e) {
     const merge = server => {
-        const raw = window.DailyCore && DailyCore.tidy ? DailyCore.tidy(server, DailyCore.SHAPES[PENDING_KINDS[e.kind].shape]) : server;
+        const K = PENDING_KINDS[e.kind];
+        const raw = K.tidy ? K.tidy(server) : K.shape && window.DailyCore && DailyCore.tidy ? DailyCore.tidy(server, DailyCore.SHAPES[K.shape]) : server;
         try { return applyPendingEdit(e.kind, e, raw); } catch (err) { throw Object.assign(err, { code: err.code || 'failed-merge' }); }
     };
     for (let i = 0; ; i++) {
@@ -202,8 +267,7 @@ async function _peFlush() {
         if (!error) { if (w) w.resolve(rec); continue; }
         // Made before the app was reopened: nobody is waiting for the answer, so say it here.
         if (w) w.reject(error);
-        else showToast(`${{ tickets: `A change to ticket ${e.next.no || ''}`, projects: `A change to project "${e.next.name || ''}"`,
-            workLogs: `Your check of the Daily Report of ${e.next.memberName || ''} (${e.next.date || ''})` }[e.kind]} could not be saved — ${pendingEditError(error)}`, 'error');
+        else showToast(`${PENDING_KINDS[e.kind].name(e.next)} could not be saved — ${pendingEditError(error)}`, 'error');
     }
 }
 function pendingEditError(err) {

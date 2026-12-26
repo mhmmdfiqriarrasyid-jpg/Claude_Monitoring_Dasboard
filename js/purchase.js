@@ -55,7 +55,7 @@ function prCompanyChoices(keep) {
 }
 
 function applyCloudPurchaseSnapshot(list) {
-    purchaseRequests = (list || []).slice().sort((a, b) =>
+    purchaseRequests = withPendingEdits('purchaseRequests', (list || []).slice()).sort((a, b) =>
         String(b.prDate || '').localeCompare(String(a.prDate || '')) || ((b.createdAt || 0) - (a.createdAt || 0)));
     if (currentView === 'purchase') renderPurchaseView();
     updatePurchaseBadge();
@@ -194,6 +194,7 @@ function editPurchase(id) {
     if (!r) return;
     if (!canEditPurchaseRecord(r)) { showToast('This request can no longer be changed', 'warning'); return; }
     closePurchaseDetail();
+    _prFormBase = r;
     document.getElementById('prModalTitle').textContent = `Edit ${r.prNo || 'purchase request'}`;
     document.getElementById('prId').value = r.id;
     document.getElementById('prTitle').value = r.title || '';
@@ -213,17 +214,23 @@ function editPurchase(id) {
 }
 function closePurchaseModal() { document.getElementById('prModal').classList.remove('open'); }
 
-function _prPush(rec, msg, existing) {
+// 2.55.4: a change to an existing request goes out as that change only (js/pending-edits.js).
+// base = the record the change was made on, when that is not `existing`.
+let _prFormBase = null;   // the request as it was when its form opened
+function _prPush(rec, msg, existing, base) {
     const i = purchaseRequests.findIndex(x => x.id === rec.id);
+    let sent;
+    if (existing) { const e = saveEdit('purchaseRequests', base || existing, rec, i >= 0 ? purchaseRequests[i] : existing, 'savePurchaseRequest'); rec = e.rec; sent = e.promise; }
+    else sent = cloudCall('savePurchaseRequest', rec);
     if (i >= 0) purchaseRequests[i] = rec; else purchaseRequests.unshift(rec);
     cloudWrite(
         { action: existing ? 'update' : 'create', unitName: `[Purchase] ${rec.prNo || rec.title}`, field: 'Purchase request',
           before: existing ? prStatusDef(existing.status).label : '', after: prStatusDef(rec.status).label },
-        cloudCall('savePurchaseRequest', rec),
+        sent,
         msg,
         err => {
             console.error('[purchase] save failed:', err);
-            showToast(err && err.code === 'permission-denied' ? 'Purchase requests need the new firestore.rules — publish them first' : 'Failed to save the purchase request', 'error');
+            showToast(pendingEditRefusal(err) || (err && err.code === 'permission-denied' ? 'Purchase requests need the new firestore.rules — publish them first' : 'Failed to save the purchase request'), 'error');
         }
     );
     if (currentView === 'purchase') renderPurchaseView();
@@ -273,7 +280,10 @@ function savePurchaseRequest(event, mode) {
     };
     const status = mode === 'draft' ? 'draft' : (!existing || existing.status === 'draft' ? 'submitted' : existing.status);
     rec = _prWithStatus(rec, status);
-    _prPush(rec, status === 'draft' ? 'Draft saved' : existing && existing.status !== 'draft' ? 'Request updated' : 'Request submitted', existing);
+    _prPush(rec, status === 'draft' ? 'Draft saved' : existing && existing.status !== 'draft' ? 'Request updated' : 'Request submitted', existing,
+        // Status and receipts are not in the form: those are the list's.
+        existing && _prFormBase && _prFormBase.id === existing.id
+            ? { ..._prFormBase, status: existing.status, statusHistory: existing.statusHistory, receipts: existing.receipts } : null);
     closePurchaseModal();
 }
 
@@ -283,6 +293,7 @@ function deletePurchase(id) {
     if (!confirm(`Delete purchase request ${r.prNo || r.title}?\n\nIts photos are deleted too. Stock already booked in Warehouse stays.`)) return;
     deleteWhPhotos([...(r.photoIds || []), ...(r.receipts || []).flatMap(x => x.photoIds || [])], 'pr', r.id);
     purchaseRequests = purchaseRequests.filter(x => x.id !== id);
+    dropPendingEdits('purchaseRequests', id);
     cloudWrite({ action: 'delete', unitName: `[Purchase] ${r.prNo || r.title}`, field: 'Purchase request', before: prStatusDef(r.status).label, after: '' },
         cloudCall('deletePurchaseRequest', id), 'Request deleted',
         err => { console.error('[purchase] delete failed:', err); showToast('Failed to delete the request', 'error'); });

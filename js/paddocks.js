@@ -36,9 +36,9 @@ function _normPaddockItems(items) {
     return [...seen.values()].sort((a, b) => a.pid.localeCompare(b.pid));
 }
 function applyPaddocksSnapshot(docs) {
-    paddockLists = (docs || []).filter(d => d && d.company).map(d => ({
+    paddockLists = withPendingEdits('paddocks', (docs || []).filter(d => d && d.company).map(d => ({
         id: d.id, company: _toolNorm(d.company), items: _normPaddockItems(d.items)
-    })).sort((a, b) => a.company.localeCompare(b.company));
+    }))).map(l => ({ id: l.id, company: l.company, items: _normPaddockItems(l.items) })).sort((a, b) => a.company.localeCompare(b.company));
     populatePaddockList();
     if (document.getElementById('masterListsModal')?.classList.contains('open') && _mlKind === 'paddock') renderMasterLists();
     if (document.getElementById('workLogModal')?.classList.contains('open')) renderWorkLogJobs();
@@ -120,27 +120,38 @@ function renderPaddockRows() {
         </li>`).join('') || '<li class="category-empty">Nothing matches.</li>'}</ul>`;
 }
 
-function _savePaddockList(company, items, what) {
+// replace: the list becomes exactly these items (an import with Replace). Otherwise only the
+// paddocks added or removed are sent, so those of another device stay (2.55.4).
+function _savePaddockList(company, items, what, replace) {
     company = _toolNorm(company);
+    const cur = paddockListFor(company);
     const rec = { id: paddockKey(company), company, items: _normPaddockItems(items),
         updatedAt: Date.now(), updatedBy: (currentUser && currentUser.email) || '' };
     if (rec.items.length > PADDOCK_MAX) { showToast(`A company can hold at most ${PADDOCK_MAX} paddocks`, 'warning'); return false; }
+    let sent = null;
+    if (cur && !replace) {
+        const has = (l, it) => l.some(x => x.pid === it.pid);
+        const meta = { id: cur.id, company: cur.company };
+        sent = saveEdit('paddocks', { ...meta, items: cur.items.filter(it => !has(rec.items, it)) },
+            { ...meta, items: rec.items.filter(it => !has(cur.items, it)), updatedAt: rec.updatedAt, updatedBy: rec.updatedBy }, { ...meta, items: cur.items }, 'savePaddockList').promise;
+        rec.id = cur.id; company = cur.company;
+    } else dropPendingEdits('paddocks', cur ? cur.id : rec.id);
     const before = paddockLists;
     const others = paddockLists.filter(l => l.id !== rec.id && _simKey(l.company) !== _simKey(company));
     paddockLists = others.concat([{ id: rec.id, company, items: rec.items }]).sort((a, b) => a.company.localeCompare(b.company));
     populatePaddockList();
     cloudWrite(
         { action: 'update', unitName: `[Master] Paddocks`, field: company, before: '', after: what },
-        cloudCall('savePaddockList', rec),
+        sent || cloudCall('savePaddockList', rec),
         null,
         err => {
             console.error('[paddocks] save failed:', err);
-            paddockLists = before;
+            if (!sent) paddockLists = before;   // an edit: the server's list is already back on screen
             populatePaddockList();
             if (_mlKind === 'paddock') renderMasterLists();
-            showToast(err && err.code === 'permission-denied'
+            showToast(pendingEditRefusal(err) || (err && err.code === 'permission-denied'
                 ? 'Refused by the server — publish the latest firestore.rules (Paddocks) and check your access'
-                : 'Failed to save the paddock list — change reverted', 'error');
+                : 'Failed to save the paddock list — change reverted'), 'error');
         }
     );
     return true;
@@ -169,6 +180,7 @@ function deletePaddockList(company) {
     if (!list || !canEditPaddocks()) return;
     if (!confirm(`Delete the whole paddock list of ${list.company} (${list.items.length} paddocks)?\n\nReports that name them keep them.`)) return;
     const before = paddockLists;
+    dropPendingEdits('paddocks', list.id);
     paddockLists = paddockLists.filter(l => l !== list);
     _pdCompany = '';
     populatePaddockList();
@@ -278,7 +290,7 @@ function savePaddockImport() {
     for (const x of picks) {
         const cur = paddockListFor(x.company);
         const items = x.mode === 'add' && cur ? cur.items.concat(x.items.filter(it => !cur.items.some(c => c.pid === it.pid))) : x.items;
-        if (!_savePaddockList(x.company, items, `Imported ${x.items.length} from ${x.sheet} (${x.mode})`)) return;
+        if (!_savePaddockList(x.company, items, `Imported ${x.items.length} from ${x.sheet} (${x.mode})`, x.mode !== 'add')) return;
         n += x.items.length;
         _pdCompany = x.company;
     }

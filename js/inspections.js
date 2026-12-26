@@ -125,7 +125,7 @@ function applyCloudInspectionsSnapshot(list, queuedIds) {
     insQueuedIds = new Set(queuedIds || []);
     if (before && !insQueuedIds.size) showToast('All inspection reports have been sent', 'success');
     renderQueuedPill();
-    inspections = (list || []).slice().sort((a, b) =>
+    inspections = withPendingEdits('inspections', (list || []).slice()).sort((a, b) =>
         String(b.date || '').localeCompare(String(a.date || '')) || ((b.createdAt || 0) - (a.createdAt || 0)));
     if (currentView === 'inspection') renderInspectionView();
     if (currentView === 'editUnits') renderEditTable();
@@ -134,7 +134,7 @@ function applyCloudInspectionsSnapshot(list, queuedIds) {
 
 function applyCloudInspectionPlansSnapshot(list) {
     _markLoaded('inspectionPlans');
-    inspectionPlans = (list || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    inspectionPlans = withPendingEdits('inspectionPlans', (list || []).slice()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     if (currentView === 'inspection') renderInspectionView();
     scheduleDecisionRefresh();
 }
@@ -365,10 +365,12 @@ function renderInspectionPlans() {
 }
 
 let _insPlanPick = new Set();
+let _insPlanFormBase = null;   // the schedule as it was when its form opened
 
 function showInspectionPlanForm(id) {
     if (!canPlanInspections()) { showToast('You do not have access to create inspection schedules', 'warning'); return; }
     const p = id ? inspectionPlans.find(x => x.id === id) : null;
+    _insPlanFormBase = p;
     document.getElementById('editInspectionPlanId').value = p ? p.id : '';
     document.getElementById('inspectionPlanTitle').innerHTML = p
         ? '<i class="fas fa-calendar-check"></i> Edit Inspection Schedule'
@@ -449,14 +451,19 @@ function saveInspectionPlan(event) {
         createdAt: existing ? (existing.createdAt || Date.now()) : Date.now(),
         updatedAt: Date.now()
     };
+    let sent;
+    if (existing) {
+        sent = saveEdit('inspectionPlans', _insPlanFormBase && _insPlanFormBase.id === id ? _insPlanFormBase : existing, rec, existing, 'saveInspectionPlan').promise;
+        showPendingEdits('inspectionPlans');
+    } else sent = cloudCall('saveInspectionPlan', rec);
     cloudWrite(
         { action: existing ? 'update' : 'create', unitName: '[Inspection] Schedule', field: `Schedule ${date}`,
           before: existing ? `${(existing.unitIds || []).length} unit` : '', after: `${unitIds.length} unit` },
-        cloudCall('saveInspectionPlan', rec),
+        sent,
         existing ? 'Schedule updated' : `Schedule ${date} created — ${unitIds.length} unit(s)`,
         err => {
             console.error('[ins] plan save failed:', err);
-            showToast('Failed to save schedule' + (err && err.code === 'permission-denied' ? ' — republish firestore.rules' : ''), 'error');
+            showToast(pendingEditRefusal(err) || 'Failed to save schedule' + (err && err.code === 'permission-denied' ? ' — republish firestore.rules' : ''), 'error');
         }
     );
     closeInspectionPlanModal();
@@ -467,6 +474,7 @@ function deleteInspectionPlan(id) {
     const p = inspectionPlans.find(x => x.id === id);
     if (!p) return;
     if (!confirm(`Delete schedule ${p.date} (${(p.unitIds || []).length} unit(s))?\n\nInspection reports already filed are kept.`)) return;
+    dropPendingEdits('inspectionPlans', id);
     cloudWrite(
         { action: 'delete', unitName: '[Inspection] Schedule', field: `Schedule ${p.date}`, before: `${(p.unitIds || []).length} unit`, after: '' },
         cloudCall('deleteInspectionPlan', id),
@@ -892,7 +900,7 @@ function withdrawInspection(id) {
     cloudWrite(
         { action: 'update', unitId: r.unitId, unitName: `[Inspection] ${inspectionUnitLabel(r)}`,
           field: `Approval ${r.date}`, before: 'Pending', after: 'Draft (withdrawn)' },
-        cloudCall('saveInspection', { ...r, approval: 'draft', updatedAt: Date.now() }),
+        cloudCall('saveInspection', { id: r.id, approval: 'draft', updatedAt: Date.now() }),
         'Inspection report withdrawn to draft',
         err => { console.error('[ins] withdraw failed:', err); showToast('Failed to withdraw — it may already have been reviewed', 'error'); }
     );
@@ -938,9 +946,9 @@ function approveInspection(id) {
     cloudWrite(
         { action: 'approve', unitId: r.unitId, unitName: `[Inspection] ${inspectionUnitLabel(r)}`,
           field: `Approval ${r.date}`, before: APPROVAL_STATES[workLogApproval(r)].label, after: APPROVAL_STATES.approved.label },
-        cloudCall('saveInspection', rec),
+        sendCheck('inspections', r, rec, 'saveInspection'),
         'Inspection report approved',
-        err => { console.error('[ins] approve failed:', err); showToast('Failed to approve inspection report', 'error'); return false; }
+        err => { console.error('[ins] approve failed:', err); showToast(pendingEditRefusal(err) || 'Failed to approve inspection report', 'error'); return false; }
     ).then(ok => {
         if (ok === false) return;
         // 2.45.0: a record an earlier version of this report logged for a component it
@@ -980,9 +988,9 @@ function reviseInspection(id) {
     cloudWrite(
         { action: 'reject', unitId: r.unitId, unitName: `[Inspection] ${inspectionUnitLabel(r)}`,
           field: `Approval ${r.date}`, before: APPROVAL_STATES[st].label, after: `${APPROVAL_STATES.revision.label} — ${rec.revisionNote}` },
-        cloudCall('saveInspection', rec),
+        sendCheck('inspections', r, rec, 'saveInspection'),
         'Inspection report sent back for revision',
-        err => { console.error('[ins] revise failed:', err); showToast('Failed to send revision request', 'error'); }
+        err => { console.error('[ins] revise failed:', err); showToast(pendingEditRefusal(err) || 'Failed to send revision request', 'error'); }
     );
 }
 
@@ -1065,7 +1073,8 @@ async function applyInspectionFindings(id) {
                         updatedAt: Date.now() };
         const idx = inspections.findIndex(x => x.id === id);
         if (idx !== -1) inspections[idx] = stamp;
-        cloudCall('saveInspection', stamp).catch(err => console.error('[ins] apply stamp failed:', err));
+        cloudCall('saveInspection', { id, appliedAt: stamp.appliedAt, appliedBy: stamp.appliedBy, appliedDamageIds: stamp.appliedDamageIds,
+            appliedKeys: stamp.appliedKeys, updatedAt: stamp.updatedAt }).catch(err => console.error('[ins] apply stamp failed:', err));
         showToast(`${ids.length} Damage record(s) created from the inspection report for ${inspectionUnitLabel(r)}`, 'success');
         if (unsent) showToast(`${unsent} inspection photo(s) could not be loaded — add them to the Damage record(s) by hand`, 'warning');
         if (currentView === 'inspection') renderInspectionView();
