@@ -698,6 +698,10 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   menjadi dropdown (klik atau Enter). Kategori halaman yang sedang dibuka selalu terbuka;
   pilihan diingat per perangkat; kategori yang tertutup menampilkan jumlah badge di dalamnya
   (mis. Team, Purchase, Tickets) agar tidak ada yang terlewat.
+  **2.55.3 — Team Members, Master Lists, dan approval Daily Report tidak menimpa orang lain**
+  (dijaga `tests/partial_saves_test.js`): anggota tim hanya mengirim kolom yang diubah; Master Lists
+  hanya mengirim entri yang ditambah/dihapus (`changeMasterList`); Approve/Send back ditolak dengan
+  pesan bila laporannya sudah berubah sejak dibaca. Restore mode Replace tetap mengganti seluruh daftar.
   **2.55.2 — edit ticket & project tidak menimpa orang lain** (dijaga `tests/pending_edits_test.js`):
   yang dikirim hanya selisih "sebelum → sesudah", ditaruh pada data server saat itu lewat
   transaksi (`js/pending-edits.js`, `mergeRecord`). Tanpa sinyal, edit menunggu di perangkat

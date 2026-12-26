@@ -1,4 +1,4 @@
-// @part pending-edits — Tickets and projects: an edit changes the server's record, it never replaces it
+// @part pending-edits — Tickets, projects and Daily Report checks: an edit changes the server's record, it never replaces it
 // ============================================================
 // EDITS THAT DO NOT OVERWRITE OTHERS (2.55.2)
 // ------------------------------------------------------------
@@ -70,6 +70,8 @@ function mergeEdit(base, next, server) {
 
 // ---- What a plain merge cannot know, per kind ----
 const _PE_TK_ORDER = ['open', 'assigned', 'progress'];
+// The fields a check may touch (firestore.rules approvalKeys), and the inline photos that are moved out of old reports.
+const _PE_WL_CHECK = ['approval', 'approvedBy', 'approvedByEmail', 'approvedAt', 'revisionNote', 'reviewedBy', 'reviewedAt', 'updatedAt', 'photos'];
 const PENDING_KINDS = {
     tickets: { shape: 'ticket', log: 'events', max: 300, apply: () => applyTicketsSnapshot, fix(base, next, server, out) {
         // Both moved the status: work already finished (or reopened) by someone else is not undone
@@ -90,12 +92,23 @@ const PENDING_KINDS = {
         if (bu && su) (n.units || []).forEach(u => { const k = _peKey(u), was = !!(bu.get(k) || {}).done;
             if (su.has(k) && !!u.done !== was && !!su.get(k).done === !!u.done) add -= u.done ? 1 : -1; });
         o.done = Math.max(0, Math.min(Number(o.count) || 0, (Number(s.done) || 0) + add));
-    } }
+    } },
+    // 2.55.3: approve / send back a Daily Report. Not merged into a report that changed
+    // since: nobody approves what they have not read. Then it is refused, with a message.
+    workLogs: { shape: 'workLog', apply: () => applyCloudWorkLogsSnapshot, sent: (next, server) => next.approval === server.approval
+            && (next.approval === 'approved' ? next.approvedAt === server.approvedAt : next.reviewedAt === server.reviewedAt),
+        fix(base, next, server) {
+            const st = r => r.approval || 'pending', skip = new Set(_PE_WL_CHECK);
+            const same = [...new Set([...Object.keys(base), ...Object.keys(server)])].every(k => skip.has(k) || _peSame(base[k], server[k]));
+            const open = st(server) === 'pending' || (next.approval === 'revision' && st(server) === 'approved');
+            if (!same || !open) throw Object.assign(new Error('the report changed'), { code: 'changed-meanwhile' });
+        } }
 };
 // One edit { base, next } on the server's record. An edit whose log entry is
 // there already was sent before (the answer got lost): it changes nothing.
 function applyPendingEdit(kind, edit, server) {
     const K = PENDING_KINDS[kind], { base, next } = edit;
+    if (K.sent && K.sent(next, server)) return server;
     const had = new Set((base[K.log] || []).map(_peKey)), there = new Set((server[K.log] || []).map(_peKey));
     const added = (next[K.log] || []).map(_peKey).filter(k => k && !had.has(k));
     if (added.length && added.every(k => there.has(k))) return server;
@@ -124,8 +137,12 @@ function withPendingEdits(kind, list) {
     const edits = _peMine(kind);
     if (!edits.length) return list;
     _peSoon();
-    return list.map(r => edits.filter(e => e.recId === r.id).reduce((cur, e) => applyPendingEdit(kind, e, cur), r));
+    return list.map(r => edits.filter(e => e.recId === r.id).reduce((cur, e) => {
+        try { return applyPendingEdit(kind, e, cur); } catch (_) { return cur; }   // will be refused: the server's record as it is
+    }, r));
 }
+// Shows the list again with the edits just made (Firestore gives no snapshot for them until they are sent).
+function showPendingEdits(kind) { if (_peRaw[kind] && _peMine(kind).length) PENDING_KINDS[kind].apply()(_peRaw[kind]); }
 // Changes a record that exists: base = the record the edit started from, next =
 // that record edited, current = what the list shows now. Returns the record to
 // show and a promise that settles when the server has answered.
@@ -152,11 +169,11 @@ function _peSoon(ms) {
     _peTimer = setTimeout(flushPendingEdits, ms || 0);
 }
 // Refused for good; anything else (no signal, a busy record) is tried again.
-const _PE_FINAL = ['permission-denied', 'invalid-argument', 'record-gone', 'not-found', 'failed-merge'];
+const _PE_FINAL = ['permission-denied', 'invalid-argument', 'record-gone', 'not-found', 'failed-merge', 'changed-meanwhile'];
 async function _peSend(e) {
     const merge = server => {
         const raw = window.DailyCore && DailyCore.tidy ? DailyCore.tidy(server, DailyCore.SHAPES[PENDING_KINDS[e.kind].shape]) : server;
-        try { return applyPendingEdit(e.kind, e, raw); } catch (err) { throw Object.assign(err, { code: 'failed-merge' }); }
+        try { return applyPendingEdit(e.kind, e, raw); } catch (err) { throw Object.assign(err, { code: err.code || 'failed-merge' }); }
     };
     for (let i = 0; ; i++) {
         try { return await window.cloud.mergeRecord(e.kind, e.recId, merge); }
@@ -185,10 +202,12 @@ async function _peFlush() {
         if (!error) { if (w) w.resolve(rec); continue; }
         // Made before the app was reopened: nobody is waiting for the answer, so say it here.
         if (w) w.reject(error);
-        else showToast(`A change to ${e.kind === 'tickets' ? `ticket ${e.next.no || ''}` : `project "${e.next.name || ''}"`} could not be saved — ${pendingEditError(error)}`, 'error');
+        else showToast(`${{ tickets: `A change to ticket ${e.next.no || ''}`, projects: `A change to project "${e.next.name || ''}"`,
+            workLogs: `Your check of the Daily Report of ${e.next.memberName || ''} (${e.next.date || ''})` }[e.kind]} could not be saved — ${pendingEditError(error)}`, 'error');
     }
 }
 function pendingEditError(err) {
+    if (err && err.code === 'changed-meanwhile') return 'it was changed or checked meanwhile — open it again';
     return err && (err.code === 'record-gone' || err.code === 'not-found') ? 'it was deleted meanwhile' : plainSaveError(err);
 }
 async function flushPendingEdits() {

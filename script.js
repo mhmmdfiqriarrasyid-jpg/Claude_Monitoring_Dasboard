@@ -4219,10 +4219,11 @@ async function _restoreMasterLists(rows, merge) {
         const changed = JSON.stringify(next) !== JSON.stringify(cur);
         total += next.length;
         if (!changed) { done.push(`${MASTER_DEF[kind].plural} unchanged`); continue; }
+        const change = _masterChange(kind, next);
         masterLists = { ...masterLists, [kind]: next };
-        const fn = cloudFn('saveMasterList');
-        if (fn && window.cloud?.isReady && !suppressCloudWrites) {
-            fn(kind, next, (currentUser && currentUser.email) || '').catch(err => cloudWriteFailed(err, {
+        if (window.cloud?.isReady && !suppressCloudWrites) {
+            // MERGE sends only what is added; REPLACE is meant to put the file's list there whole.
+            (merge ? _sendMasterChange(kind, change, next) : cloudCall('saveMasterList', kind, next, (currentUser && currentUser.email) || '')).catch(err => cloudWriteFailed(err, {
                 what: `${MASTER_DEF[kind].label.toLowerCase()} list (restore)`, label: `[Master] ${MASTER_DEF[kind].plural}`
             }));
         }

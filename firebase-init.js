@@ -16,6 +16,8 @@ import {
     writeBatch,
     increment,
     runTransaction,
+    arrayUnion,
+    arrayRemove,
     query,
     orderBy,
     limit,
@@ -1558,12 +1560,13 @@ window.cloud = {
     // 2.55.2: changes one existing record on the server's copy of it (js/pending-edits.js):
     // merge(server's record) → the record to store. Needs a connection.
     async mergeRecord(kind, id, merge) {
-        const ref = doc(db, { tickets: TICKETS_COL, projects: PROJECTS_COL }[kind], id);
+        const ref = doc(db, { tickets: TICKETS_COL, projects: PROJECTS_COL, workLogs: WORK_LOGS_COL }[kind], id);
         return runTransaction(db, async tx => {
             const s = await tx.get(ref);
             if (!s.exists()) throw Object.assign(new Error('no such record'), { code: 'record-missing' });
-            const out = merge(withDocId(s));
-            tx.set(ref, out);
+            const cur = withDocId(s), out = merge(cur);
+            // The same record back: nothing to change (this edit was sent before).
+            if (out !== cur) tx.set(ref, out);
             return out;
         });
     },
@@ -2134,6 +2137,15 @@ window.cloud = {
     // everyone, so a whole list is one document and one write.
     async saveMasterList(kind, values, by) {
         await setDoc(doc(db, MASTER_LISTS_COL, kind), { id: kind, values, updatedAt: Date.now(), updatedBy: by || '' });
+    },
+    // 2.55.3: only the entries added or taken out, so a list changed on
+    // another device meanwhile keeps its other entries. Works offline.
+    async changeMasterList(kind, change, by) {
+        const ref = doc(db, MASTER_LISTS_COL, kind), batch = writeBatch(db);
+        const meta = { id: kind, updatedAt: Date.now(), updatedBy: by || '' };
+        if (change.remove.length) batch.set(ref, { ...meta, values: arrayRemove(...change.remove) }, { merge: true });
+        if (change.add.length) batch.set(ref, { ...meta, values: arrayUnion(...change.add) }, { merge: true });
+        await batch.commit();
     },
     // ---- Paddocks (2.10.0): one document per company ----
     // { id (company key), company, items: [{ pid, landuse, ha }], updatedAt, updatedBy }.

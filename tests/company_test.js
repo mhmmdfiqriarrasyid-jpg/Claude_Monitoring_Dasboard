@@ -16,7 +16,7 @@ const { launch, BASE_URL } = require('./_env');
         window.cloud = { isReady: true,
             saveShift: r => { writes.push(['shift', r.id]); return Promise.resolve(); },
             deleteShift: id => { writes.push(['delShift', id]); return Promise.resolve(); },
-            saveTeamMember: r => { writes.push(['member', r.name, r.company]); return Promise.resolve(); },
+            saveTeamMember: r => { writes.push(['member', r.id, r.company]); return Promise.resolve(); },
             deleteTeamMember: () => Promise.resolve(),
             saveWorkLog: r => { writes.push(['log', r.id, r.company]); return Promise.resolve(); },
             deleteWorkLog: () => Promise.resolve() };
@@ -115,7 +115,7 @@ const { launch, BASE_URL } = require('./_env');
 
         // ---------- simpan ----------
         setMemberCompany('m5', MNM);
-        t('isi perusahaan tersimpan', writes[writes.length-1], ['member','Philipus Bone',MNM]);
+        t('isi perusahaan tersimpan', writes[writes.length-1], ['member','m5',MNM]);
         setMemberCompany('m5', MNM);
         t('nilai sama tidak menulis ulang', writes.length, 1);
 

@@ -22,7 +22,7 @@ const { launch, BASE_URL } = require('./_env');
         closePurchaseModal();
         applyMasterListsSnapshot([{ id: 'uom', values: ['pcs', 'drum', 'jerrycan'] }]);
         showAddPurchaseForm();
-        t('daftar diisi: pilihan dari Master lists', opts(), ['pcs', 'drum', 'jerrycan']);
+        t('daftar diisi: pilihan dari Master lists', opts(), ['drum', 'jerrycan', 'pcs']);
         const inp = document.querySelector('input[list="prUomList"]');
         t('isian satuan tetap teks bebas', [inp.tagName, inp.getAttribute('list')], ['INPUT', 'prUomList']);
         closePurchaseModal();

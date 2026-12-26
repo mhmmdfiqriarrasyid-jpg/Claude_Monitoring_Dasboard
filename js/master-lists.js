@@ -71,7 +71,7 @@ function applyMasterListsSnapshot(docs) {
     _markLoaded('masterLists');
     const next = { site: [], brand: [], heavyBrand: [], company: [], damageType: [], jobType: [], implGroup: [], learnCategory: [], deviceType: [], uom: [], jobCategory: [], department: [], ticketCategory: [] };
     (docs || []).forEach(d => {
-        if (MASTER_KINDS.includes(d.id) && Array.isArray(d.values)) next[d.id] = d.values.map(_toolNorm).filter(Boolean);
+        if (MASTER_KINDS.includes(d.id) && Array.isArray(d.values)) next[d.id] = _masterSorted(d.values);
     });
     masterLists = next;
     populateMasterDatalists();
@@ -177,21 +177,34 @@ function renderMasterLists() {
             </span>` : ''}</li>`).join('')}</ul>` : '';
 }
 
+// `values` = the list as it should read here. Only what differs from the list
+// on screen is sent (2.55.3): it used to be the whole list, and a device that
+// had been offline took out the entries others had added.
+function _masterChange(kind, next) {
+    const cur = masterLists[kind] || [];
+    return { add: next.filter(v => !cur.includes(v)), remove: cur.filter(v => !next.includes(v)) };
+}
+function _sendMasterChange(kind, change, next) {
+    const by = (currentUser && currentUser.email) || '';
+    // An older firebase-init.js: the whole list, as before.
+    return typeof (window.cloud && window.cloud.changeMasterList) === 'function'
+        ? cloudCall('changeMasterList', kind, change, by) : cloudCall('saveMasterList', kind, next, by);
+}
+const _masterSorted = list => [...new Set(list.map(_toolNorm).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 function _saveMasterList(kind, values, what) {
-    const before = (masterLists[kind] || []).slice();
-    const next = [...new Set(values.map(_toolNorm).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    masterLists = { ...masterLists, [kind]: next };
-    populateMasterDatalists();
-    renderMasterLists();
+    const next = _masterSorted(values);
+    const change = _masterChange(kind, next);
+    if (!change.add.length && !change.remove.length) return;
+    const show = list => { masterLists = { ...masterLists, [kind]: list }; populateMasterDatalists(); renderMasterLists(); };
+    show(next);
     cloudWrite(
         { action: 'update', unitName: `[Master] ${MASTER_DEF[kind].plural}`, field: 'List', before: '', after: what },
-        cloudCall('saveMasterList', kind, next, (currentUser && currentUser.email) || ''),
+        _sendMasterChange(kind, change, next),
         null,
         err => {
             console.error('[master] save failed:', err);
-            masterLists = { ...masterLists, [kind]: before };
-            populateMasterDatalists();
-            renderMasterLists();
+            // Only this change is taken back, not what came in since.
+            show(_masterSorted((masterLists[kind] || []).filter(v => !change.add.includes(v)).concat(change.remove)));
             showToast(err && err.code === 'permission-denied'
                 ? 'Refused by the server — publish the latest firestore.rules (Master Lists) and check your access'
                 : `Failed to save the ${MASTER_DEF[kind].label} list — change reverted`, 'error');
@@ -202,6 +215,8 @@ function _saveMasterList(kind, values, what) {
 function addMasterValue(value) {
     const kind = _mlKind;
     if (!canEditMasterList(kind)) { showToast('You do not have edit access to this list', 'warning'); return; }
+    // Before the lists are in, "empty" is not known to be empty.
+    if (window.cloud && window.cloud.subscribeMasterLists && !_loadedParts.has('masterLists')) { showToast('The list is still loading — try again in a moment', 'warning'); return; }
     const input = document.getElementById('mlNewValue');
     const v = _toolNorm(value != null ? value : input.value);
     if (!v) { showToast(`Type a ${MASTER_DEF[kind].label.toLowerCase()} name`, 'warning'); return; }
