@@ -976,6 +976,7 @@ function setupEventListeners() {
 // The value is a function NAME, not the function: most of these are defined
 // further down this file and would be undefined at this point.
 const MODAL_CLOSERS = {
+    radioUploadModal: 'closeRadioUpload', radioDispModal: 'closeRadioDispatchers',   // 2.56.0
     coaFormModal: 'closeCoaForm', coaImportModal: 'closeCoaImport', coaHistoryModal: 'closeCoaHistory',   // 2.54.0
     bastImportModal: 'closeBastImport', bastFormModal: 'closeBastForm',   // 2.46.0
     devReturnModal: 'closeDeviceReturn',                                  // 2.47.0
@@ -2250,6 +2251,8 @@ function navigateTo(view) {
     if (toolsView) toolsView.style.display = (view === 'tools') ? 'block' : 'none';
     const coaView = document.getElementById('viewCoa');
     if (coaView) coaView.style.display = (view === 'coa') ? 'block' : 'none';
+    const radioView = document.getElementById('viewRadio');
+    if (radioView) radioView.style.display = (view === 'radio') ? 'block' : 'none';
 
     const changed = currentView !== view;
     currentView = view;
@@ -2329,6 +2332,7 @@ function navigateTo(view) {
     if (view === 'models3d' && typeof renderModels3dView === 'function') renderModels3dView();
     if (view === 'bast' && typeof renderBastView === 'function') renderBastView();
     if (view === 'coa' && typeof renderCoaView === 'function') renderCoaView();   // 2.54.0: js/coa.js
+    if (view === 'radio' && typeof renderRadioView === 'function') renderRadioView();   // 2.56.0: js/radio.js
     if (view === 'tools' && typeof renderPdfToolsView === 'function') renderPdfToolsView();   // 2.53.0: js/pdf-tools.js
     if (typeof twRefresh === 'function') twRefresh();   // 2.42.0: long lists measured once their page shows
 
@@ -7731,6 +7735,7 @@ function tearDownCloudSync(opts) {
     if (cloudPaddocksUnsub) { try { cloudPaddocksUnsub(); } catch (_) {} cloudPaddocksUnsub = null; }
     paddockLists = [];
     if (typeof stopCoa === 'function') stopCoa();
+    if (typeof stopRadio === 'function') stopRadio();
     if (cloudLicenseReqUnsub) { try { cloudLicenseReqUnsub(); } catch (_) {} cloudLicenseReqUnsub = null; }
     // What was typed belongs to the account that typed it.
     if (!sameUser && typeof clearUnsent === 'function') clearUnsent();

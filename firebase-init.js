@@ -767,6 +767,8 @@ const HISTORY_COL = 'history';
 const USER_CATEGORIES_COL = 'userCategories';
 const MASTER_LISTS_COL = 'masterLists';
 const COA_COL = 'coaRevisions';          // 2.54.0: append-only, one document per COA revision
+// 2.56.0 Trafik Radio HT: everyone reads the first three, only the owner reads the IDs.
+const RADIO_DAYS_COL = 'radioDays', RADIO_CONTACTS_COL = 'radioContacts', RADIO_FOLLOWUPS_COL = 'radioFollowups', RADIO_IDS_COL = 'radioIds';
 const PADDOCKS_COL = 'paddocks';         // 2.10.0: one paddock list per company
 const LICENSE_REQ_COL = 'licenseRequirements';
 const DAMAGE_COMPONENTS_COL = 'damageComponents';
@@ -2184,6 +2186,54 @@ window.cloud = {
     async listCoaRevisions() {
         const snap = await getDocs(query(collection(db, COA_COL), orderBy('rev', 'desc'), limit(100)));
         return snap.docs.map(d => d.data());
+    },
+    // ---- Trafik Radio HT (2.56.0, js/radio.js) ----
+    // Uploads merge into what the server holds, inside a transaction: `merge`
+    // may run more than once and must not change anything outside itself.
+    subscribeRadioDays(max, callback, errorCallback) {
+        return onSnapshot(query(collection(db, RADIO_DAYS_COL), orderBy('day', 'desc'), limit(max)), { includeMetadataChanges: true },
+            snap => callback(snap.docs.map(d => d.data()), snap.metadata.fromCache),
+            err => { console.error('[cloud] radio days subscription error:', err); if (errorCallback) errorCallback(err); });
+    },
+    subscribeRadioNames(callback, errorCallback) {
+        return onSnapshot(doc(db, RADIO_CONTACTS_COL, 'names'), { includeMetadataChanges: true }, snap => callback(snap.exists() ? snap.data() : null, snap.metadata.fromCache),
+            err => { console.error('[cloud] radio names subscription error:', err); if (errorCallback) errorCallback(err); });
+    },
+    subscribeRadioIds(callback, errorCallback) {
+        return onSnapshot(doc(db, RADIO_IDS_COL, 'ids'), snap => callback(snap.exists() ? snap.data() : null),
+            err => { console.error('[cloud] radio ids subscription error:', err); if (errorCallback) errorCallback(err); });
+    },
+    subscribeRadioFollowups(callback, errorCallback) {
+        return onSnapshot(query(collection(db, RADIO_FOLLOWUPS_COL), orderBy('day', 'desc'), limit(1000)), snap => callback(snap.docs.map(withDocId)),
+            err => { console.error('[cloud] radio follow-ups subscription error:', err); if (errorCallback) errorCallback(err); });
+    },
+    async getRadioDays(days) {
+        const snaps = await Promise.all(days.map(d => getDoc(doc(db, RADIO_DAYS_COL, d))));
+        return snaps.filter(s => s.exists()).map(s => s.data());
+    },
+    async saveRadioContacts(merge) {
+        const nRef = doc(db, RADIO_CONTACTS_COL, 'names'), iRef = doc(db, RADIO_IDS_COL, 'ids');
+        return runTransaction(db, async tx => {
+            const n = await tx.get(nRef), i = await tx.get(iRef);
+            const next = merge(n.exists() ? n.data() : null, i.exists() ? i.data() : null);
+            tx.set(iRef, next.ids);
+            tx.set(nRef, next.names);
+            return { names: next.names, ids: next.ids };
+        });
+    },
+    // merge(day, stored | null) → { added, doc | null }; resolves to the number of calls added.
+    async saveRadioDays(days, merge) {
+        return runTransaction(db, async tx => {
+            const snaps = await Promise.all(days.map(d => tx.get(doc(db, RADIO_DAYS_COL, d))));
+            return snaps.reduce((n, s, i) => {
+                const r = merge(days[i], s.exists() ? s.data() : null);
+                if (r.doc) tx.set(s.ref, r.doc);
+                return n + r.added;
+            }, 0);
+        });
+    },
+    async saveRadioFollowup(rec) {
+        await setDoc(doc(db, RADIO_FOLLOWUPS_COL, rec.id), rec, { merge: true });
     },
     subscribeMasterLists(callback, errorCallback) {
         return onSnapshot(
