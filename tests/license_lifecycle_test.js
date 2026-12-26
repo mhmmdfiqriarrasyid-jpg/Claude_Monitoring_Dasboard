@@ -68,12 +68,20 @@ const { launch, BASE_URL } = require('./_env');
             // ---- diperpanjang sebelum habis ----
             seed([unit('a', lic(K, '2026-01-10', '2027-01-10'))]);
             distribute(K.top, '2026-12-26');
-            t(`${K.top}: perpanjangan sebelum habis → setahun dari tanggal habis lama`, read(K), [K.top, '2026-12-26', '2028-01-10', '']);
+            t(`${K.top}: perpanjangan sebelum habis → tetap setahun dari tanggal perpanjangan`, read(K), [K.top, '2026-12-26', '2027-12-26', '']);
+
+            // ---- diperpanjang dengan aturan lama (berakhir lebih lama) ----
+            const old = rec('r0', 'a', K.top, '2026-12-01');
+            seed([unit('a', lic(K, '2026-12-01', '2028-01-10'))], [old]);
+            applyExpiredLicenseDowngrades();
+            t(`${K.top}: tanggal dari aturan lama tidak dipendekkan sendiri`, [read(K)[2], parts.length], ['2028-01-10', 0]);
+            deleteLicenseStock('r0');
+            t(`${K.top}: menghapus distribusinya tetap mengosongkan lisensi unit`, read(K), ['', '', '', '']);
 
             // ---- diperpanjang tepat waktu, baru dicatat setelah unit turun ----
             seed([unit('a', { [K.type]: K.low, [K.start]: '2025-12-20', [K.end]: '', [K.was]: '2026-12-20' })]);
             distribute(K.top, '2026-12-18');
-            t(`${K.top}: tepat waktu tapi telat dicatat → tetap dari tanggal habis lama`, read(K)[2], '2027-12-20');
+            t(`${K.top}: tepat waktu tapi telat dicatat → setahun dari tanggal perpanjangan`, read(K)[2], '2027-12-18');
 
             // ---- lisensi yang sudah di unit dicatat ke buku stok ----
             seed([unit('a', lic(K, '2026-03-01', '2027-03-01'))]);
