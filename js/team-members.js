@@ -78,6 +78,32 @@ function memberAccountCell(m) {
     }
     return m.accountEmail ? `<span class="member-item__job" title="Login account">🔑 ${escapeHtml(m.accountEmail)}</span>` : '';
 }
+// Changes named fields of members and sends only those (2.55.3): the whole
+// record used to go along, and a device with an old copy put back what others
+// had changed. A member deleted meanwhile is not brought back (updateDoc).
+function _saveMemberFields(m, fields, entry, failMsg) {
+    const change = { ...fields, updatedAt: Date.now() };
+    const show = f => {
+        teamMembers = teamMembers.map(x => (x.id === m.id ? f(x) : x));
+        renderTeamMembersList();
+        if (currentView === 'team') renderTeamView();
+    };
+    show(x => ({ ...x, ...change }));
+    cloudWrite(
+        { action: 'update', unitName: `[Team] ${m.name}`, ...entry },
+        // An older firebase-init.js: the single save, which merges fields too.
+        typeof (window.cloud && window.cloud.updateTeamMembersFields) === 'function'
+            ? cloudCall('updateTeamMembersFields', [{ id: m.id, ...change }]) : cloudCall('saveTeamMember', { id: m.id, ...change }),
+        null,
+        err => {
+            console.error('[team] member save failed:', err);
+            // Take back only this change, and only where nothing newer came in.
+            show(x => { const o = { ...x }; Object.keys(change).forEach(k => { if (o[k] === change[k]) { if (m[k] === undefined) delete o[k]; else o[k] = m[k]; } }); return o; });
+            if (err && err.code === 'permission-denied') showTeamRulesBanner();
+            showToast(err && err.code === 'not-found' ? `Not saved — ${m.name} was deleted meanwhile` : failMsg, 'error');
+        }
+    );
+}
 function setMemberAccount(id, uid) {
     if (!isOwner()) { showToast('Only the Super Admin links login accounts', 'warning'); renderTeamMembersList(); return; }
     const m = memberById(id);
@@ -85,24 +111,11 @@ function setMemberAccount(id, uid) {
     const user = uid ? (allUsers || []).find(u => u.uid === uid) : null;
     const other = uid ? teamMembers.find(x => x.accountUid === uid && x.id !== id) : null;
     if (other && !confirm(`${user ? user.email : 'This account'} is linked to "${other.name}".\n\nMove the link to "${m.name}"?`)) { renderTeamMembersList(); return; }
-    const recs = [{ ...m, accountUid: uid || '', accountEmail: user ? (user.email || '') : '', updatedAt: Date.now() }];
-    if (other) recs.push({ ...other, accountUid: '', accountEmail: '', updatedAt: Date.now() });
-    const snapshot = teamMembers.slice();
-    teamMembers = teamMembers.map(x => recs.find(r => r.id === x.id) || x);
-    renderTeamMembersList();
-    recs.forEach(rec => cloudWrite(
-        { action: 'update', unitName: `[Team] ${rec.name}`, field: 'Login account',
-          before: (snapshot.find(x => x.id === rec.id) || {}).accountEmail || '—', after: rec.accountEmail || '—' },
-        cloudCall('saveTeamMember', rec),
-        null,
-        err => {
-            console.error('[team] account link failed:', err);
-            teamMembers = snapshot;
-            renderTeamMembersList();
-            if (err && err.code === 'permission-denied') showTeamRulesBanner();
-            showToast('Failed to link the login account — publish the latest firestore.rules', 'error');
-        }
-    ));
+    const link = (x, u) => _saveMemberFields(x, { accountUid: u ? u.uid : '', accountEmail: u ? (u.email || '') : '' },
+        { field: 'Login account', before: x.accountEmail || '—', after: (u && u.email) || '—' },
+        'Failed to link the login account — publish the latest firestore.rules');
+    link(m, uid ? (user || { uid }) : null);
+    if (other) link(other, null);
 }
 
 // Change one member's company from the roster list. Company is the only field
@@ -123,30 +136,8 @@ function setMemberCompany(id, value) {
     const before = companyOf(m);
     if (before === company) { renderTeamMembersList(); return; }
 
-    // Optimistic, like setShift: replace the record rather than mutate it, so
-    // the rollback snapshot stays a valid earlier state. Without this the grid
-    // and the company suggestions would lag until the Firestore snapshot lands,
-    // and a second edit would compare against a stale value.
-    const snapshot = teamMembers.slice();
-    const rec = { ...m, company, updatedAt: Date.now() };
-    teamMembers = teamMembers.map(x => (x.id === id ? rec : x));
-    renderTeamMembersList();
-    if (currentView === 'team') renderTeamView();
-
-    cloudWrite(
-        { action: 'update', unitName: `[Team] ${m.name}`, field: 'Company',
-          before: before || '—', after: company || '—' },
-        cloudCall('saveTeamMember', rec),
-        null,
-        err => {
-            console.error('[team] company save failed:', err);
-            teamMembers = snapshot;
-            renderTeamMembersList();
-            if (currentView === 'team') renderTeamView();
-            if (err && err.code === 'permission-denied') showTeamRulesBanner();
-            showToast('Failed to save company — change reverted', 'error');
-        }
-    );
+    _saveMemberFields(m, { company }, { field: 'Company', before: before || '—', after: company || '—' },
+        'Failed to save company — change reverted');
 }
 
 function addTeamMember(event) {
@@ -188,17 +179,9 @@ function toggleTeamMember(id) {
     const m = memberById(id);
     if (!m) return;
     const nextActive = m.active === false;
-    cloudWrite(
-        { action: 'update', unitName: `[Team] ${m.name}`, field: 'Member status',
-          before: m.active === false ? 'Inactive' : 'Active',
-          after: nextActive ? 'Active' : 'Inactive' },
-        cloudCall('saveTeamMember', { ...m, active: nextActive, updatedAt: Date.now() }),
-        null,
-        err => {
-            console.error('[team] member toggle failed:', err);
-            showToast('Failed to change member status', 'error');
-        }
-    );
+    _saveMemberFields(m, { active: nextActive },
+        { field: 'Member status', before: nextActive ? 'Inactive' : 'Active', after: nextActive ? 'Active' : 'Inactive' },
+        'Failed to change member status');
 }
 
 function deleteTeamMember(id) {

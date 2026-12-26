@@ -423,7 +423,8 @@ function applyCloudWorkLogsSnapshot(list) {
     // 2.45.0: read through DailyCore.tidy like tickets and projects — one report with jobs [null]
     // or a map for a time used to stop the Team page for every manager and approver.
     const tidy = window.DailyCore && DailyCore.tidy ? r => DailyCore.tidy(r, DailyCore.SHAPES.workLog) : r => (r && typeof r === 'object' ? r : null);
-    workLogs = (list || []).map(tidy).filter(Boolean).sort((a, b) =>
+    // Checks made on this device that the server does not have yet stay on top (pending-edits.js).
+    workLogs = withPendingEdits('workLogs', (list || []).map(tidy).filter(Boolean)).sort((a, b) =>
         String(b.date || '').localeCompare(String(a.date || '')) ||
         ((b.createdAt || 0) - (a.createdAt || 0)));
     if (currentView === 'team') {

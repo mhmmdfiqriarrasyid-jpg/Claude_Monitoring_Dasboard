@@ -1045,7 +1045,7 @@ function withdrawWorkLog(id) {
         { action: 'update', unitId: w.unitId || '',
           unitName: `[Daily Report] ${memberNameOf(w)}`,
           field: `Approval ${w.date}`, before: 'Pending', after: 'Draft (withdrawn)' },
-        cloudCall('saveWorkLog', { ...w, approval: 'draft', updatedAt: Date.now() }),
+        cloudCall('saveWorkLog', { id: w.id, approval: 'draft', updatedAt: Date.now() }),   // only the state, not this device's copy
         'Report withdrawn to draft',
         err => {
             console.error('[team] withdraw failed:', err);
@@ -1081,6 +1081,18 @@ function deleteWorkLog(id) {
     );
 }
 
+// 2.55.3: a check is put on the report as the server has it, and only when that
+// is still the report the checker read (PENDING_KINDS.workLogs). It used to
+// send this device's whole copy, undoing what the author had changed since.
+function _sendReportCheck(w, rec) {
+    const { promise } = saveEdit('workLogs', w, rec, w, 'saveWorkLog');
+    showPendingEdits('workLogs');
+    return promise;
+}
+function _reportCheckError(err) {
+    return err && ['changed-meanwhile', 'record-gone', 'not-found'].includes(err.code) ? `Not saved — ${pendingEditError(err)}` : '';
+}
+
 function approveWorkLog(id) {
     const w = workLogs.find(x => x.id === id);
     if (!w) return;
@@ -1112,12 +1124,12 @@ function approveWorkLog(id) {
           field: `Approval ${rec.date}`,
           before: APPROVAL_STATES[workLogApproval(w)].label,
           after: APPROVAL_STATES.approved.label },
-        cloudCall('saveWorkLog', rec),
+        _sendReportCheck(w, rec),
         'Report approved',
         err => {
             console.error('[team] approve failed:', err);
             if (err && err.code === 'permission-denied') showTeamRulesBanner();
-            showToast('Failed to approve report', 'error');
+            showToast(_reportCheckError(err) || 'Failed to approve report', 'error');
         }
     );
 }
@@ -1160,12 +1172,12 @@ function reviseWorkLog(id) {
           field: `Approval ${rec.date}`,
           before: APPROVAL_STATES[workLogApproval(w)].label,
           after: `${APPROVAL_STATES.revision.label} — ${rec.revisionNote}` },
-        cloudCall('saveWorkLog', rec),
+        _sendReportCheck(w, rec),
         'Report marked as needing revision',
         err => {
             console.error('[team] revise failed:', err);
             if (err && err.code === 'permission-denied') showTeamRulesBanner();
-            showToast('Failed to mark report', 'error');
+            showToast(_reportCheckError(err) || 'Failed to mark report', 'error');
         }
     );
 }

@@ -121,7 +121,7 @@ const { launch, BASE_URL } = require('./_env');
         withdrawWorkLog(p.id);
         let w = last('log');
         t('tarik kembali → draft', w.approval, 'draft');
-        t('tarik kembali tidak mengubah isi', [w.task, w.createdByUid, w.submittedAt], [p.task, p.createdByUid, p.submittedAt]);
+        t('tarik kembali tidak mengubah isi (hanya status yang dikirim)', Object.keys(w).sort(), ['approval', 'id', 'updatedAt']);
         workLogs = [{ ...p }];
 
         // =============== Atasan ===============
