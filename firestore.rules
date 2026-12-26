@@ -259,6 +259,49 @@ service cloud.firestore {
         && coaRevOk(request.resource.data) && coaFollows(request.resource.data);
       allow update, delete: if false;
     }
+    // ---- Trafik Radio HT (2.56.0) ----
+    // The calls, the names and the follow-up of emergency calls are readable by
+    // every active account and hold only neutral references (c1, c2 …). The real
+    // radio, group and dispatcher IDs live in radioIds, which only the owner
+    // reads. Only the owner writes; nothing can be deleted from the app.
+    function radioBy(d) { return d.byUid == request.auth.uid && d.byName is string && d.byName.size() <= 120 && d.at is int; }
+    match /radioDays/{day} {
+      allow read: if isActive();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['day', 'kinds', 'rows', 'calls', 'at', 'byUid', 'byName'])
+        && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && request.resource.data.day == day
+        && request.resource.data.kinds is list && request.resource.data.kinds.size() <= 200
+        && request.resource.data.rows is string && request.resource.data.rows.size() > 0
+        && request.resource.data.calls is int && request.resource.data.calls > 0
+        && radioBy(request.resource.data);
+      allow delete: if false;
+    }
+    match /radioContacts/{id} {
+      allow read: if isActive();
+      allow create, update: if isOwner() && id == 'names'
+        && request.resource.data.keys().hasOnly(['next', 'unnamed', 'list', 'lastUpload'])
+        && request.resource.data.next is int && request.resource.data.unnamed is int && request.resource.data.list is map;
+      allow delete: if false;
+    }
+    match /radioIds/{id} {
+      allow read: if isOwner();
+      allow create, update: if isOwner() && id == 'ids'
+        && request.resource.data.keys().hasOnly(['ids']) && request.resource.data.ids is map
+        // A reference keeps its ID for good: stored calls point to it.
+        && (resource == null || request.resource.data.ids.diff(resource.data.ids).affectedKeys()
+              .hasOnly(request.resource.data.ids.diff(resource.data.ids).addedKeys()));
+      allow delete: if false;
+    }
+    match /radioFollowups/{id} {
+      allow read: if isActive();
+      allow create, update: if isOwner() && idMatches(id)
+        && request.resource.data.keys().hasOnly(['id', 'day', 'status', 'note', 'at', 'byUid', 'byName'])
+        && request.resource.data.day is string && id.matches(request.resource.data.day + '_[0-9]{6}_c[0-9]+_c[0-9]+_[0-9]+')
+        && request.resource.data.get('status', 'Belum dicek') in ['Belum dicek', 'Kejadian nyata', 'Uji coba', 'Tidak sengaja']
+        && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 300
+        && radioBy(request.resource.data);
+      allow delete: if false;
+    }
     match /masterLists/{kind} {
       allow read: if isActive();
       allow delete: if canEditMasterList(kind);
