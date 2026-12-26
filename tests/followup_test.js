@@ -29,6 +29,7 @@ const { launch, BASE_URL } = require('./_env');
         HTMLAnchorElement.prototype.click = function () {};
         let answers = [];
         const asked = [];
+        window.askRestoreMode = async () => confirm('merge?') ? 'merge' : 'replace';   // 2.55.2: a dialog now, tested in pending_edits_test
         window.confirm = m => { asked.push(String(m)); return answers.length ? answers.shift() : false; };
         const toasts = [];
         window.showToast = (m, k) => { toasts.push(String(m)); };

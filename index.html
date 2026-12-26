@@ -3114,6 +3114,29 @@
     </div>
 </div>
 
+<!-- ===== RESTORE: MERGE OR REPLACE ===== -->
+<div class="modal-overlay" id="restoreModeModal">
+    <div class="modal-card" role="dialog" aria-labelledby="restoreModeTitle" style="max-width:480px">
+        <div class="modal-header">
+            <h3 id="restoreModeTitle">Restore from backup</h3>
+            <button type="button" class="btn-icon" onclick="closeRestoreMode()" aria-label="Close" title="Close"><i class="fas fa-xmark"></i></button>
+        </div>
+        <form onsubmit="submitRestoreMode(event)">
+            <div class="modal-body">
+                <p class="rst-count" id="restoreModeCount"></p>
+                <label class="rst-opt"><input type="radio" name="restoreMode" value="merge" checked onchange="syncRestoreMode()">
+                    <span><b>Add what is missing</b><small>Only records that are not here now are added. Everything that exists stays exactly as it is.</small></span></label>
+                <label class="rst-opt rst-opt--danger"><input type="radio" name="restoreMode" value="replace" onchange="syncRestoreMode()">
+                    <span><b>Replace current data</b><small>Current records that are not in the file are deleted, and the rest go back to how the file has them. You are asked once more.</small></span></label>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeRestoreMode()">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="restoreModeGo">Add missing records</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- ===== RESTORE REPORT MODAL ===== -->
 <!-- A restore touches up to eleven collections. The point of this table is the
      rows that say "tidak ada di berkas ini" — a restore that quietly covered
@@ -5536,6 +5559,7 @@
 <script src="js/paddocks.js" data-part="paddocks"></script>
 <script src="js/license-plan.js" data-part="license-plan"></script>
 <script src="js/offline-queue.js" data-part="offline-queue"></script>
+<script src="js/pending-edits.js" data-part="pending-edits"></script>
 <script src="js/pdf-tools.js" data-part="pdf-tools"></script>
 <script src="js/boot.js" data-part="boot"></script>
 <script src="projects.js"></script>

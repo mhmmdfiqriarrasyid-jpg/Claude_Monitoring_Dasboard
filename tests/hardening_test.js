@@ -34,6 +34,7 @@ const { launch, BASE_URL } = require('./_env');
         const realToast = window.showToast;
         window.showToast = (m, k) => { toasts.push(String(m)); };
         let answer = true;
+        window.askRestoreMode = async () => confirm('merge?') ? 'merge' : 'replace';   // 2.55.2: a dialog now, tested in pending_edits_test
         window.confirm = () => answer;
 
         const unitWrites = [], docWrites = [], leaveWrites = [], photoWrites = [], logWrites = [];

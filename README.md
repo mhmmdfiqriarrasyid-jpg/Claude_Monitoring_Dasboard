@@ -698,6 +698,11 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   menjadi dropdown (klik atau Enter). Kategori halaman yang sedang dibuka selalu terbuka;
   pilihan diingat per perangkat; kategori yang tertutup menampilkan jumlah badge di dalamnya
   (mis. Team, Purchase, Tickets) agar tidak ada yang terlewat.
+  **2.55.2 — edit ticket & project tidak menimpa orang lain** (dijaga `tests/pending_edits_test.js`):
+  yang dikirim hanya selisih "sebelum → sesudah", ditaruh pada data server saat itu lewat
+  transaksi (`js/pending-edits.js`, `mergeRecord`). Tanpa sinyal, edit menunggu di perangkat
+  (`ot.pendingEdits`) dan dihitung di "waiting to send". Ticket yang sudah Resolved/Closed tidak
+  terbuka lagi oleh edit lama. Restore backup memakai dialog sendiri; Cancel = tidak ada yang berubah.
   **2.55.1 — lisensi & data unit tidak mundur** (dijaga `tests/license_lifecycle_test.js`):
   mengubah unit hanya mengirim kolom yang berubah (dulu seluruh unit, sehingga HP dengan data
   lama menimpa perubahan perangkat lain). Penurunan otomatis (SF-RTK → SF-1, G5 Advance →

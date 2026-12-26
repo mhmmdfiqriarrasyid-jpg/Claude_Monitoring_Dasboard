@@ -54,7 +54,8 @@ function applyTicketsSnapshot(list) {
     // through DailyCore.tidy (lists as lists of records, text as text), so one odd ticket (units: 5,
     // events: [null]) no longer stops the Tickets page and the reports for everyone.
     const l = Array.isArray(list) ? list : [];
-    tickets = (window.DailyCore && DailyCore.tidy ? l.map(t => DailyCore.tidy(t, DailyCore.SHAPES.ticket)).filter(Boolean) : l.filter(t => t && typeof t === 'object'))
+    const clean = window.DailyCore && DailyCore.tidy ? l.map(t => DailyCore.tidy(t, DailyCore.SHAPES.ticket)).filter(Boolean) : l.filter(t => t && typeof t === 'object');
+    tickets = withPendingEdits('tickets', clean).slice()
         .sort((a, b) => (b.reportedAt || 0) - (a.reportedAt || 0));
     updateTicketBadge();
     if (currentView === 'tickets') renderTicketsView();
@@ -101,23 +102,30 @@ function updateTicketBadge() {
 }
 
 // Saving: the OT team's changes go in History; a reporter's stay on the ticket's own timeline.
-function _tkPush(rec, msg, existing) {
+// 2.55.2: a change to an existing ticket goes to the server as that change only, never as this
+// device's whole copy (js/pending-edits.js). base: what the change started from, when that is
+// not the ticket as listed now (the edit form).
+function _tkPush(rec, msg, existing, base) {
     const i = tickets.findIndex(x => x.id === rec.id);
+    let sent;
+    if (existing) { const e = saveEdit('tickets', base || existing, rec, i >= 0 ? tickets[i] : existing, 'saveTicket'); rec = e.rec; sent = e.promise; }
+    else sent = cloudCall('saveTicket', rec);
     if (i >= 0) tickets[i] = rec; else tickets.unshift(rec);
     const onErr = err => {
         console.error('[tickets] save failed:', err);
         const denied = err && err.code === 'permission-denied';
         // 2.45.0: a reporter's write made on an older copy of the ticket (the OT team changed it
         // meanwhile) is refused by the rules — that is no reason to look for unpublished rules.
-        showToast(!denied ? 'Failed to save the ticket'
+        showToast(err && err.code === 'record-gone' ? 'Not saved — the ticket was deleted meanwhile'
+            : !denied ? 'Failed to save the ticket'
             : canHandleTickets() ? 'Tickets need the new firestore.rules — publish them first'
             : 'The ticket changed meanwhile — open it again and retry', 'error');
     };
     if (canHandleTickets()) {
         cloudWrite({ action: existing ? 'update' : 'create', unitId: (rec.units || [])[0]?.id || '', unitName: `[Ticket] ${rec.no}`, field: rec.title,
-            before: existing ? TK_STATUSES[existing.status].label : '', after: TK_STATUSES[rec.status].label }, cloudCall('saveTicket', rec), msg, onErr);
+            before: existing ? TK_STATUSES[existing.status].label : '', after: TK_STATUSES[rec.status].label }, sent, msg, onErr);
     } else {
-        cloudCall('saveTicket', rec).then(() => msg && showToast(msg, 'success')).catch(onErr);
+        sent.then(() => msg && showToast(msg, 'success')).catch(onErr);
     }
     updateTicketBadge();
     if (currentView === 'tickets') renderTicketsView();
@@ -204,6 +212,7 @@ function renderTicketsList() {
 
 // ---- New / edit ----
 let _tkUnits = [];
+let _tkFormBase = null;   // the ticket as it was when its form opened
 function _tkFillForm(t) {
     const cats = ticketCategoryChoices();
     if (t && t.category && !cats.includes(t.category)) cats.push(t.category);
@@ -233,6 +242,7 @@ function editTicket(id) {
     const t = tickets.find(x => x.id === id);
     if (!t || !canHandleTickets()) return;
     closeTicketDetail();
+    _tkFormBase = t;
     document.getElementById('tkForm').reset();
     document.getElementById('tkId').value = t.id;
     document.getElementById('tkModalTitle').textContent = `Edit ${t.no}`;
@@ -303,7 +313,8 @@ function saveTicket(event) {
     };
     if (!existing) rec = _tkEvent(rec, 'created', { text: `${TK_PRIORITY[priority].label} priority` });
     else if (existing.priority !== priority) rec = _tkEvent(rec, 'priority', { from: existing.priority, to: priority });
-    _tkPush(rec, existing ? 'Ticket saved' : `Ticket ${rec.no} sent — the OT team is notified`, existing);
+    _tkPush(rec, existing ? 'Ticket saved' : `Ticket ${rec.no} sent — the OT team is notified`, existing,
+        existing && _tkFormBase && _tkFormBase.id === existing.id ? _tkFormBase : null);
     // Raised from a job's field issue: the job points at the new ticket.
     const fromJob = !existing && _tkFromJob && typeof otJobs !== 'undefined' ? otJobs.find(x => x.id === _tkFromJob) : null;
     if (fromJob && !fromJob.ticketId && canEditProjectRecord(fromJob)) _jobPush({ ...fromJob, ticketId: rec.id, updatedAt: Date.now() }, '', fromJob);

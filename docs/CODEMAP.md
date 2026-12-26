@@ -19,7 +19,7 @@ kalau ada script di `index.html` yang tidak disebut di sini.
    units-edit, implements, coa, damage-log, damage-photos, unit-profile, license-stock, team, shifts,
    team-members, work-logs, report-calendar, leave, warehouse, learning, purchase, devices, vehicles,
    stock, decisions, recap, inspections, data-quality, master-lists, datacheck, paddocks,
-   license-plan, offline-queue, pdf-tools, **boot** (harus terakhir dari parts)
+   license-plan, offline-queue, pending-edits, pdf-tools, **boot** (harus terakhir dari parts)
 5. `projects.js`, `tickets.js`, `bast.js`, `functions/dailyCore.js`, `weeklyreport.js`,
    `calendar.js`, `models3d.js`, `tables.js`
 6. `firebase-init.js` (`type="module"`, paling akhir) → mengisi `window.cloud`
@@ -48,7 +48,7 @@ Lainnya: `models3d-viewer.js` (di-`import()` oleh models3d.js), `models3d-frame.
 | Purchase request (`purchase`) | `js/purchase.js` | |
 | Inspeksi alat berat (`inspection`) | `js/inspections.js` | |
 | Learning Center (`learning`) | `js/learning.js` | viewer PDF: `vendor/pdfjs`, EPUB: `vendor/foliate` |
-| Projects & Jobs (`projects`) | `projects.js` | jobs = koleksi `otJobs` |
+| Projects & Jobs (`projects`) | `projects.js` | jobs = koleksi `otJobs`; edit project & ticket disimpan sebagai selisih lewat `js/pending-edits.js` |
 | Tickets (`tickets`) | `tickets.js` | notifikasi: `functions/ticketNotices.js` |
 | Kalender (`calendar`) | `calendar.js` | tidak menyimpan apa pun, hanya membaca |
 | PDF Tools (`tools`): merge & rotate, compress, edit & sign — all in the browser, nothing uploaded or stored | `js/pdf-tools.js` | pdf-lib (`vendor/pdf-lib.min.js`, lazy) writes, PDF.js (`loadPdfJs`, js/learning.js) draws; open to every active account; only `exportLog` entries (area `PDF Tools - …`) |
@@ -109,6 +109,7 @@ Kunci di awal script.js (~254–300): `tractorUnits`, `tractorImplements`, `trac
 `tractorLicenseStock`, `tractorPendingChanges`, `tractorAuditLog`, `tractorUnits_autobackup`, dll.
 Sesi: `tractorSessionStart`, `tractorSessionId`, `tractorDeviceScope`. UI: `otNavFolded`, `ot.dashTab`,
 `unitsColView`, `editTableCompact`, `rcCollapsed`, `ot.calOff`, `ot.wrSnap.*`. BAST: `otBastLastParties`.
+Edit ticket/project yang belum terkirim: `ot.pendingEdits` (`js/pending-edits.js`).
 Firebase: `ot_firestore_long_polling`, `ot_push_token`. Attachment besar: IndexedDB (script.js ~2322).
 
 ## 6. Tes, deploy, alat

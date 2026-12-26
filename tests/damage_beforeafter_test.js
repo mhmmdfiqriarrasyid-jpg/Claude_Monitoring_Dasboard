@@ -20,6 +20,7 @@ const { launch, BASE_URL } = require('./_env');
         const toasts = [];
         window.showToast = (m) => { toasts.push(String(m)); };
         let confirmAnswer = true, confirmText = '';
+        window.askRestoreMode = async () => confirm('merge?') ? 'merge' : 'replace';   // 2.55.2: a dialog now, tested in pending_edits_test
         window.confirm = m => { confirmText = String(m); return confirmAnswer; };
         URL.createObjectURL = blob => { window.__blob = blob; return 'blob:test'; };
         URL.revokeObjectURL = () => {};
