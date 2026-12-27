@@ -227,10 +227,14 @@ function showAddDeviceForm() {
     document.getElementById('deviceModal').classList.add('open');
 }
 
+let _devFormBase = null;   // the device as it was when its form opened
+// Where a device is: these belong together, so a change to one sends them all.
+const DEVICE_PLACE_KEYS = ['status', 'location', 'division', 'recipientName', 'recipientTitle', 'allocatedAt', 'allocationHistory', 'unitId', 'unitName', 'siteName', 'posX', 'posY'];
 function editDevice(id) {
     if (!requireEdit('warehouse')) return;
     const d = warehouseDevices.find(x => x.id === id);
     if (!d) return;
+    _devFormBase = d;
     document.getElementById('deviceModalTitle').textContent = 'Edit device';
     document.getElementById('editDeviceId').value = d.id;
     populateWarehouseFilters();
@@ -463,6 +467,17 @@ function saveDevice(event) {
         rec.bastId = ''; rec.bastNo = '';
         if (typeof bastDeviceLeft === 'function') bastDeviceLeft(existing, !allocated ? (document.getElementById('devReturnedAt').value || toISODate()) : (rec.allocatedAt || toISODate()));
     }
+    // 2.55.4: only what the form changed. It used to send the whole record, and a phone with an
+    // old copy put a device that had been handed over back in the warehouse.
+    let sent;
+    if (existing) {
+        const base = _devFormBase && _devFormBase.id === existing.id ? _devFormBase : existing;
+        const moved = DEVICE_PLACE_KEYS.some(k => k !== 'allocationHistory' && !(_peEmpty(base[k]) && _peEmpty(rec[k])) && !_peSame(base[k], rec[k]));
+        const next = mergeFormEdit(base, rec, existing);
+        DEVICE_PLACE_KEYS.forEach(k => { if (moved) next[k] = rec[k]; else if (existing[k] === undefined) delete next[k]; else next[k] = existing[k]; });
+        next.updatedAt = rec.updatedAt;
+        sent = saveChangedFields('devices', [[existing, next, moved ? DEVICE_PLACE_KEYS : []]], 'saveDevice');
+    } else sent = cloudCall('saveDevice', rec);
     cloudWrite(
         {
             action: existing ? 'update' : 'create',
@@ -472,12 +487,12 @@ function saveDevice(event) {
             before: existing ? `${DEVICE_STATUS_LABEL[existing.status] || existing.status} · ${deviceWhere(existing)}` : '',
             after: `${DEVICE_STATUS_LABEL[rec.status] || rec.status} · ${deviceWhere(rec)}`
         },
-        cloudCall('saveDevice', rec),
+        sent,
         existing ? 'Device updated' : 'Device added',
         err => {
             console.error('[warehouse] device save failed:', err);
             if (err && err.code === 'permission-denied') showWarehouseRulesBanner('saving a device');
-            showToast('Failed to save device', 'error');
+            showToast(pendingEditRefusal(err) || 'Failed to save device', 'error');
         }
     );
 

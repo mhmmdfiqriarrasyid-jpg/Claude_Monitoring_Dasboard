@@ -3114,7 +3114,7 @@ function cloudWrite(auditEntry, promise, successMsg, onError) {
     entries.forEach(logEvent);
     return saveWithFeedback(promise, successMsg, err => {
         entries.forEach(e => logEventFailed(e, err));
-        if (onError) onError(err);
+        if (onError) return onError(err);   // its answer reaches whoever waits (approveInspection)
     });
 }
 
@@ -6666,9 +6666,10 @@ function cloudDeleteUnits(ids) {
     }));
 }
 
-function cloudPushImplement(imp) {
+// before = the record this change was made on: only what differs is sent (2.55.4).
+function cloudPushImplement(imp, before) {
     if (suppressCloudWrites || !window.cloud?.isReady || !imp) return;
-    window.cloud.saveImplement(imp).catch(err => cloudWriteFailed(err, {
+    (before ? saveChangedFields('implements', [[before, imp]], 'saveImplement', ['owned']) : window.cloud.saveImplement(imp)).catch(err => cloudWriteFailed(err, {
         what: 'implement',
         label: `[Implement] ${imp.profileName || imp.equipmentType || '-'}`,
         unitId: imp.id || '',

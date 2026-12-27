@@ -106,7 +106,7 @@ async function loadLeaveDocs(id) {
 
 function applyCloudLeaveSnapshot(list) {
     _markLoaded('leaveRequests');
-    leaveRequests = (list || []).slice().sort((a, b) =>
+    leaveRequests = withPendingEdits('leaveRequests', (list || []).slice()).sort((a, b) =>
         String(b.dateFrom || '').localeCompare(String(a.dateFrom || '')) ||
         ((b.createdAt || 0) - (a.createdAt || 0)));
     if (currentView === 'team') {
@@ -554,7 +554,7 @@ function withdrawLeave(id) {
         { action: 'update', unitId: '',
           unitName: `[Leave] ${memberNameOf(r)}`,
           field: `Approval ${leaveRangeLabel(r)}`, before: 'Pending', after: 'Draft (withdrawn)' },
-        cloudCall('saveLeaveRequest', { ...r, approval: 'draft', updatedAt: Date.now() }),
+        cloudCall('saveLeaveRequest', { id: r.id, approval: 'draft', updatedAt: Date.now() }),
         'Request withdrawn to draft',
         err => {
             console.error('[izin] withdraw failed:', err);
@@ -626,12 +626,12 @@ function approveLeave(id) {
           field: `Approval ${leaveRangeLabel(rec)}`,
           before: APPROVAL_STATES[workLogApproval(r)].label,
           after: APPROVAL_STATES.approved.label },
-        cloudCall('saveLeaveRequest', rec),
+        sendCheck('leaveRequests', r, rec, 'saveLeaveRequest'),
         'Request approved',
         err => {
             console.error('[izin] approve failed:', err);
             if (err && err.code === 'permission-denied') showTeamRulesBanner();
-            showToast('Failed to approve request', 'error');
+            showToast(pendingEditRefusal(err) || 'Failed to approve request', 'error');
         }
     );
 }
@@ -673,12 +673,12 @@ function reviseLeave(id) {
           field: `Approval ${leaveRangeLabel(rec)}`,
           before: APPROVAL_STATES[workLogApproval(r)].label,
           after: `${APPROVAL_STATES.revision.label} — ${note.trim()}` },
-        cloudCall('saveLeaveRequest', rec),
+        sendCheck('leaveRequests', r, rec, 'saveLeaveRequest'),
         'Request sent back for revision',
         err => {
             console.error('[izin] revise failed:', err);
             if (err && err.code === 'permission-denied') showTeamRulesBanner();
-            showToast('Failed to send revision request', 'error');
+            showToast(pendingEditRefusal(err) || 'Failed to send revision request', 'error');
         }
     );
 }
