@@ -16,6 +16,8 @@ import {
     writeBatch,
     increment,
     runTransaction,
+    FieldPath,
+    deleteField,
     arrayUnion,
     arrayRemove,
     query,
@@ -1562,7 +1564,8 @@ window.cloud = {
     // 2.55.2: changes one existing record on the server's copy of it (js/pending-edits.js):
     // merge(server's record) → the record to store. Needs a connection.
     async mergeRecord(kind, id, merge) {
-        const ref = doc(db, { tickets: TICKETS_COL, projects: PROJECTS_COL, workLogs: WORK_LOGS_COL }[kind], id);
+        const ref = doc(db, { tickets: TICKETS_COL, projects: PROJECTS_COL, workLogs: WORK_LOGS_COL, leaveRequests: LEAVE_COL, inspections: INSPECTIONS_COL,
+            inspectionPlans: INSPECTION_PLANS_COL, otJobs: OT_JOBS_COL, purchaseRequests: PURCHASE_COL, paddocks: PADDOCKS_COL }[kind], id);
         return runTransaction(db, async tx => {
             const s = await tx.get(ref);
             if (!s.exists()) throw Object.assign(new Error('no such record'), { code: 'record-missing' });
@@ -1570,6 +1573,19 @@ window.cloud = {
             // The same record back: nothing to change (this edit was sent before).
             if (out !== cur) tx.set(ref, out);
             return out;
+        });
+    },
+    // 2.55.4: only the named fields of existing records: [{ id, fields, maps }].
+    // maps: { owned: { 'PT. A': 3, 'PT. B': null } } sets or removes single entries
+    // of a map field (site names hold dots, hence FieldPath). Works offline; a
+    // record deleted meanwhile is not brought back.
+    async updateRecordFields(kind, items) {
+        const col = { devices: DEVICES_COL, implements: IMPL_COL }[kind];
+        await batchInChunks(items, (batch, it) => {
+            const args = [];
+            Object.entries(it.fields || {}).forEach(([k, v]) => args.push(new FieldPath(k), v));
+            Object.entries(it.maps || {}).forEach(([k, m]) => Object.entries(m).forEach(([e, v]) => args.push(new FieldPath(k, e), v === null ? deleteField() : v)));
+            batch.update(doc(db, col, it.id), ...args);
         });
     },
     // ---- Tickets (2.30.0) ----

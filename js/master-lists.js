@@ -309,7 +309,7 @@ function renameMasterValue(v) {
         imps.forEach(imp => {
             const idx = globalImplements.findIndex(i => i.id === imp.id);
             globalImplements[idx] = { ...imp, brand: to, updatedAt: Date.now() };
-            cloudPushImplement(globalImplements[idx]);
+            cloudPushImplement(globalImplements[idx], imp);
             logEvent({ action: 'update', unitId: imp.id, unitName: `[Implement] ${imp.profileName || ''}`, field: 'Brand', before: imp.brand, after: to });
         });
         if (imps.length) { saveImplements(); if (currentView === 'implements') renderImplementsTable(); }
@@ -321,17 +321,18 @@ function renameMasterValue(v) {
         imps.forEach(imp => {
             const idx = globalImplements.findIndex(i => i.id === imp.id);
             globalImplements[idx] = { ...imp, group: to, updatedAt: Date.now() };
-            cloudPushImplement(globalImplements[idx]);
+            cloudPushImplement(globalImplements[idx], imp);
         });
         if (imps.length) { saveImplements(); if (currentView === 'implements') renderImplementsTable(); }
         n = imps.length;
     } else if (kind === 'deviceType') {
         if (!requireEdit('warehouse')) return;
+        const olds = new Map(warehouseDevices.map(d => [d.id, d]));
         const recs = warehouseDevices.filter(d => uses(d.type)).map(d => ({ ...d, type: to, updatedAt: Date.now() }));
         recs.forEach(r => { const i = warehouseDevices.findIndex(x => x.id === r.id); if (i >= 0) warehouseDevices[i] = r; });
         if (recs.length) {
-            if (window.cloud && window.cloud.saveDevices && !suppressCloudWrites)
-                window.cloud.saveDevices(recs).catch(err => { console.error('[warehouse] category rename failed:', err); showToast('Failed to rename the category on some devices', 'error'); });
+            if (window.cloud && window.cloud.isReady && !suppressCloudWrites)
+                saveChangedFields('devices', recs.map(r => [olds.get(r.id), r]), 'saveDevice').catch(err => { console.error('[warehouse] category rename failed:', err); showToast('Failed to rename the category on some devices', 'error'); });
             if (currentView === 'warehouse') { populateWarehouseFilters(); renderWarehouseView(); }
         }
         n = recs.length;

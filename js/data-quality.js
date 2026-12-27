@@ -359,7 +359,7 @@ function applyValueMerge() {
         recs.forEach(rec => {
             const idx = globalImplements.findIndex(i => i.id === rec.id);
             globalImplements[idx] = { ...rec, [recKey]: target, updatedAt: Date.now() };
-            cloudPushImplement(globalImplements[idx]);
+            cloudPushImplement(globalImplements[idx], rec);
             logEvent({ action: 'update', unitId: rec.id, unitName: `[Implement] ${rec.profileName || ''}`,
                        field: recKey === 'brand' ? 'Brand' : 'Type of Equipment', before: rec[recKey], after: target });
         });
@@ -414,8 +414,10 @@ function undoValueMerge() {
             u.records.recs.forEach(rec => {
                 const idx = globalImplements.findIndex(i => i.id === rec.id);
                 if (idx === -1) return;
-                globalImplements[idx] = { ...rec, updatedAt: Date.now() };
-                cloudPushImplement(globalImplements[idx]);
+                // Only the type and the brand were merged; the rest may have changed since.
+                const cur = globalImplements[idx];
+                globalImplements[idx] = { ...cur, equipmentType: rec.equipmentType, brand: rec.brand, updatedAt: Date.now() };
+                cloudPushImplement(globalImplements[idx], cur);
                 n++;
             });
             saveImplements();

@@ -111,7 +111,7 @@ Kunci di awal script.js (~254–300): `tractorUnits`, `tractorImplements`, `trac
 `tractorLicenseStock`, `tractorPendingChanges`, `tractorAuditLog`, `tractorUnits_autobackup`, dll.
 Sesi: `tractorSessionStart`, `tractorSessionId`, `tractorDeviceScope`. UI: `otNavFolded`, `ot.dashTab`,
 `unitsColView`, `editTableCompact`, `rcCollapsed`, `ot.calOff`, `ot.wrSnap.*`. BAST: `otBastLastParties`.
-Edit ticket/project dan approval Daily Report yang belum terkirim: `ot.pendingEdits` (`js/pending-edits.js`).
+Edit yang belum terkirim (ticket, project, job, purchase request, paddock, jadwal inspeksi, dan approval): `ot.pendingEdits` (`js/pending-edits.js`).
 Firebase: `ot_firestore_long_polling`, `ot_push_token`. Attachment besar: IndexedDB (script.js ~2322).
 
 ## 6. Tes, deploy, alat
