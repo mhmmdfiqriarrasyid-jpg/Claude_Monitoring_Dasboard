@@ -52,7 +52,7 @@ Lainnya: `models3d-viewer.js` (di-`import()` oleh models3d.js), `models3d-frame.
 | Tickets (`tickets`) | `tickets.js` | notifikasi: `functions/ticketNotices.js` |
 | Kalender (`calendar`) | `calendar.js` | tidak menyimpan apa pun, hanya membaca |
 | PDF Tools (`tools`): merge & rotate, compress, edit & sign — all in the browser, nothing uploaded or stored | `js/pdf-tools.js` | pdf-lib (`vendor/pdf-lib.min.js`, lazy) writes, PDF.js (`loadPdfJs`, js/learning.js) draws; open to every active account; only `exportLog` entries (area `PDF Tools - …`) |
-| Trafik Radio HT (`radio`, 2.56.0, teks Indonesia): upload CSV panggilan, grafik per jam/harian, heatmap, peringkat tim, tindak lanjut darurat, dispatcher | `js/radio.js` | semua akun aktif membaca; upload, status darurat dan ID hanya owner; dibaca saat halaman dibuka, bukan saat login |
+| Radio Traffic, dulu "Trafik Radio HT" (`radio`, 2.56.0, teks Indonesia): upload CSV panggilan, grafik per jam/harian, heatmap, peringkat tim, tindak lanjut darurat, dispatcher | `js/radio.js` | semua akun aktif membaca; upload, status darurat dan ID hanya owner; dibaca saat halaman dibuka, bukan saat login |
 | 3D Models | `models3d.js`, `models3d-viewer.js` (three.js di `vendor/three`) | |
 | Users & roles (`users`) | script.js "USER MANAGEMENT" (~8710), "PER-USER ACCESS" (~8397) | |
 | Master lists (Site/Brand/Company), paddock | `js/master-lists.js`, `js/paddocks.js` | |

@@ -1,5 +1,5 @@
 // 2.51.0 — Side menu categories fold like dropdowns (initNavGroups / toggleNavGroup /
-// navGroupsSync): a click (or Enter) on Fleet / Operations / Admin folds it; the category of
+// navGroupsSync): a click (or Enter) on Fleet / Work / Logistics… folds it; the category of
 // the page on screen never folds; the choice is kept on the device; a folded heading shows the
 // sum of its links' badges.
 const { launch, BASE_URL } = require('./_env');
@@ -20,7 +20,7 @@ const { launch, BASE_URL } = require('./_env');
         applyRoleGating();
         navigateTo('dashboard');
         const R = {};
-        const ops = document.getElementById('navGroupOps'), fleet = document.getElementById('navGroupFleet');
+        const ops = document.getElementById('navGroupWork'), fleet = document.getElementById('navGroupFleet');
         const folded = () => [...document.querySelectorAll('.sidebar__nav .nav-group--folded')].map(g => g.querySelector('.nav-group__label').id);
         R.start = [folded(), ops.getAttribute('aria-expanded'), ops.getAttribute('role')];
         ops.click();
@@ -33,7 +33,7 @@ const { launch, BASE_URL } = require('./_env');
         await wait(50);
         R.sum = [ops.querySelector('.nav-group__sum').dataset.n, ops.querySelector('.nav-group__sum').hidden, ops.textContent.trim()];
         R.stored = JSON.parse(localStorage.getItem('otNavFolded')).sort();
-        navigateTo('warehouse'); await wait(50);
+        navigateTo('projects'); await wait(50);
         R.activeOpen = folded();
         ops.click(); await wait(20);
         R.cannotFoldActive = folded();
@@ -46,12 +46,12 @@ const { launch, BASE_URL } = require('./_env');
     const T = [];
     const t = (n, g, w) => T.push({ n, g, w, pass: JSON.stringify(g) === JSON.stringify(w) });
     t('all categories open at first, headings are buttons', r.start, [[], 'true', 'button']);
-    t('click / Enter folds a category: its links slide shut and cannot be tabbed to', r.folded, [['navGroupFleet', 'navGroupOps'], 'false', true, 0]);
-    t('a folded heading shows the badge sum (its text stays its name)', r.sum, ['2', false, 'Operations']);
-    t('the choice is kept on the device', r.stored, ['navGroupFleet', 'navGroupOps']);
+    t('click / Enter folds a category: its links slide shut and cannot be tabbed to', r.folded, [['navGroupFleet', 'navGroupWork'], 'false', true, 0]);
+    t('a folded heading shows the badge sum (its text stays its name)', r.sum, ['2', false, 'Work']);
+    t('the choice is kept on the device', r.stored, ['navGroupFleet', 'navGroupWork']);
     t('the category of the page on screen opens', r.activeOpen, ['navGroupFleet']);
     t('…and cannot be folded away', r.cannotFoldActive, ['navGroupFleet']);
-    t('leaving it: it folds again as chosen', r.backFolded, ['navGroupFleet', 'navGroupOps']);
+    t('leaving it: it folds again as chosen', r.backFolded, ['navGroupFleet', 'navGroupWork']);
     t('a click opens it again', r.reopened, [['navGroupFleet'], ['navGroupFleet']]);
     let pass = 0;
     T.forEach(x => { if (x.pass) pass++; console.log(`${x.pass ? 'PASS' : 'FAIL'}  ${x.n}${x.pass ? '' : `\n        dapat=${JSON.stringify(x.g)} harap=${JSON.stringify(x.w)}`}`); });

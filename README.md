@@ -698,6 +698,11 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   menjadi dropdown (klik atau Enter). Kategori halaman yang sedang dibuka selalu terbuka;
   pilihan diingat per perangkat; kategori yang tertutup menampilkan jumlah badge di dalamnya
   (mis. Team, Purchase, Tickets) agar tidak ada yang terlewat.
+  **2.57.0 — Menu samping dikelompokkan ulang**: Operations dipecah menjadi **Work** (Projects & Jobs,
+  Tickets, Team, Calendar, Reports, Radio Traffic), **Logistics** (Purchase Requests, Warehouse, BAST) dan
+  **Resources** (Learning Center, 3D Models, PDF Tools). Fleet, Admin dan hak akses tidak berubah. "Trafik
+  Radio HT" kini bernama "Radio Traffic" di menu, judul halaman dan nama file ekspor.
+
   **2.55.4 — Leave, Inspection, Jobs, Purchase, Paddocks, Devices, Implements tidak menimpa orang lain**
   (dijaga `tests/partial_saves2_test.js`): jobs, purchase request, paddock dan jadwal inspeksi lewat
   `js/pending-edits.js`; approval leave/inspeksi/PR ditolak bila isinya berubah sejak dibaca; device dan
