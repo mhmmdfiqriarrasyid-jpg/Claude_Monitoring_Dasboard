@@ -259,6 +259,10 @@
                 <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"></path><path d="M7 15h4"></path><path d="M7 11h8"></path><path d="M7 7h11"></path></svg>
                 <span class="nav__text">Projects &amp; Jobs</span>
             </button>
+            <button type="button" class="nav__link" data-view="radio" onclick="navigateTo('radio')">
+                <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="8" width="11" height="14" rx="2"></rect><path d="M9.5 8V2"></path><path d="M10.5 12h4"></path><path d="M10.5 15h4"></path><path d="M15 8V6"></path></svg>
+                <span class="nav__text">Trafik Radio HT</span>
+            </button>
             <button type="button" class="nav__link" data-view="weeklyReport" onclick="navigateTo('weeklyReport')">
                 <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path><path d="M8 14v3"></path><path d="M12 12v5"></path><path d="M16 15v2"></path></svg>
                 <span class="nav__text">Reports</span>
@@ -2575,6 +2579,43 @@
         </section>
     </div><!-- /viewCoa -->
 
+    <!-- ==================== TRAFIK RADIO HT (2.56.0, js/radio.js) — teks halaman ini Indonesia ==================== -->
+    <div id="viewRadio" class="view" style="display:none;" lang="id">
+        <div class="page-head">
+            <div class="page-head__text">
+                <h1 class="page-head__title">Trafik Radio HT</h1>
+                <span class="page-head__sub" id="rtSub"></span>
+            </div>
+            <div class="page-head__actions">
+                <button type="button" class="btn btn-secondary" id="rtDispBtn" onclick="openRadioDispatchers()" hidden><i class="fas fa-headset" aria-hidden="true"></i> Dispatcher</button>
+                <button type="button" class="btn btn-secondary csv-export" id="rtExportBtn" onclick="exportRadio()"><i class="fas fa-file-export" aria-hidden="true"></i> Ekspor Excel</button>
+                <button type="button" class="btn btn-primary" id="rtUpBtn" onclick="openRadioUpload()" hidden><i class="fas fa-file-import" aria-hidden="true"></i> Upload CSV</button>
+            </div>
+        </div>
+        <div id="rtState"></div>
+        <div id="rtPage" hidden>
+            <section class="rt-card rt-filters" aria-label="Filter">
+                <label for="rtFrom">Dari tanggal<input type="date" class="form-input" id="rtFrom" onchange="radioFilter('rtFrom')"></label>
+                <label for="rtTo">Sampai tanggal<input type="date" class="form-input" id="rtTo" onchange="radioFilter('rtTo')"></label>
+                <label for="rtTeam">Tim yang dituju<select class="form-select" id="rtTeam" onchange="radioFilter()"></select></label>
+                <label for="rtType">Jenis panggilan<select class="form-select" id="rtType" onchange="radioFilter()"></select></label>
+                <label class="rt-check"><input type="checkbox" id="rtZero" onchange="radioFilter()"> Tanpa panggilan 0 detik</label>
+            </section>
+            <div class="rt-sum" id="rtSum" aria-live="polite"></div>
+            <div class="rt-card rt-msg" id="rtNone" hidden><i class="fas fa-filter" aria-hidden="true"></i><h2>Tidak ada panggilan yang cocok</h2><p>Ubah tanggal, tim, atau jenis panggilan.</p><button type="button" class="btn btn-secondary" onclick="radioClearFilter()">Hapus filter</button></div>
+            <div id="rtBody">
+                <div class="rt-kpi" id="rtKpi"></div>
+                <section class="rt-card"><div class="rt-head"><div><h2>Panggilan per jam</h2><p id="rtHourSub"></p></div><button type="button" class="btn btn-secondary btn-sm" aria-pressed="false" onclick="radioToggleTable('h', this)"><i class="fas fa-table" aria-hidden="true"></i> Tabel</button></div><div id="rtHour"></div></section>
+                <section class="rt-card"><div class="rt-head"><div><h2>Panggilan harian</h2><p>Merah berarti ramai, hijau berarti sepi. Arsiran berarti tidak ada data, bukan nol panggilan.</p></div><button type="button" class="btn btn-secondary btn-sm" aria-pressed="false" onclick="radioToggleTable('d', this)"><i class="fas fa-table" aria-hidden="true"></i> Tabel</button></div><div id="rtDaily"></div></section>
+                <section class="rt-card"><div class="rt-head"><div><h2>Hari dan jam</h2><p>Jumlah panggilan. Merah berarti ramai, hijau berarti sepi atau kosong.</p></div></div><div id="rtHeat"></div><div class="rt-key">Kosong<i></i>Penuh</div></section>
+                <section class="rt-card"><div class="rt-head"><div><h2>Peringkat tim yang dituju</h2><p>Tim yang dipanggil. Data ini tidak menunjukkan tim asal pemanggil.</p></div></div><div class="rt-rank" id="rtRank"></div></section>
+                <section class="rt-card rt-em"><div class="rt-head"><div><h2>Panggilan darurat</h2><p id="rtEmSub"></p></div></div><div class="rt-tabs" id="rtEmTabs"></div><div id="rtEmBody"></div></section>
+            </div>
+            <p class="rt-mute">Durasi dihitung per panggilan tercatat, bukan per percakapan. Waktu ditampilkan seperti di file, tanpa konversi zona waktu.</p>
+        </div>
+        <div class="rt-tip" id="rtTip" hidden></div>
+    </div><!-- /viewRadio -->
+
     <!-- ==================== PDF TOOLS (2.53.0, js/pdf-tools.js) ==================== -->
     <div id="viewTools" class="view" style="display:none;">
         <div class="page-head">
@@ -3274,6 +3315,32 @@
     </div>
 </div>
 
+<!-- ===== Trafik Radio HT (2.56.0, js/radio.js): upload, dispatcher ===== -->
+<div class="modal-overlay" id="radioUploadModal">
+    <div class="modal-card modal-card--vm" role="dialog" aria-labelledby="rtUpTitle" lang="id">
+        <div class="modal-header"><h3 id="rtUpTitle">Upload CSV panggilan</h3><button type="button" class="btn-icon" onclick="closeRadioUpload()" aria-label="Tutup" title="Tutup"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+        <div class="modal-body" id="rtUpBody"></div>
+        <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="rtUpAgain" onclick="radioUploadAgain()" hidden>Ganti file</button>
+            <button type="button" class="btn btn-secondary" onclick="closeRadioUpload()">Tutup</button>
+            <button type="button" class="btn btn-primary" id="rtUpSave" onclick="saveRadioUpload()" hidden>Simpan</button>
+        </div>
+    </div>
+</div>
+<div class="modal-overlay" id="radioDispModal">
+    <div class="modal-card modal-card--vm" role="dialog" aria-labelledby="rtDispTitle" lang="id">
+        <div class="modal-header"><h3 id="rtDispTitle">Dispatcher</h3><button type="button" class="btn-icon" onclick="closeRadioDispatchers()" aria-label="Tutup" title="Tutup"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+        <div class="modal-body">
+            <p class="rt-mute rt-disp__help">Nama pengguna dan nomor dispatch dihitung sebagai satu orang. Nama tampilan dilihat semua akun, sedangkan nama pengguna dan nomor hanya dilihat admin. Huruf besar dan kecil dibedakan.</p>
+            <div id="rtDispRows"></div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="addRadioDispatcher()"><i class="fas fa-plus" aria-hidden="true"></i> Tambah dispatcher</button>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="btn btn-secondary" onclick="closeRadioDispatchers()">Batal</button>
+            <button type="button" class="btn btn-primary" onclick="saveRadioDispatchers()">Simpan</button>
+        </div>
+    </div>
+</div>
 <!-- ===== COA (2.54.0, js/coa.js): add/rename, import preview, revisions ===== -->
 <div class="modal-overlay" id="coaFormModal">
     <div class="modal-card modal-card--vm" role="dialog" aria-labelledby="coaFormTitle">
@@ -5534,6 +5601,7 @@
 <script src="js/units-edit.js" data-part="units-edit"></script>
 <script src="js/implements.js" data-part="implements"></script>
 <script src="js/coa.js" data-part="coa"></script>
+<script src="js/radio.js" data-part="radio"></script>
 <script src="js/damage-log.js" data-part="damage-log"></script>
 <script src="js/damage-photos.js" data-part="damage-photos"></script>
 <script src="js/unit-profile.js" data-part="unit-profile"></script>

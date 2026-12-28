@@ -590,6 +590,39 @@ async function check(name, p, expectOk) {
     const coaLast = await getDocs(query(collection(as('writer'), 'coaRevisions'), orderBy('rev', 'desc'), limit(1)));
     T.push({ name: 'coa: revisi terbaru terbaca pertama', pass: coaLast.docs[0].data().rev === 5 });
     await check('coa: akun aktif membaca', getDocs(collection(as('writer'), 'coaRevisions')), true);
+    // ---------- Trafik Radio HT (2.56.0): semua membaca, hanya owner menulis; ID hanya owner ----------
+    const by = { at: 1, byUid: 'owner', byName: 'O' }, RD = o => ({ day: '2026-01-05', kinds: ['Voice group call|a|b|c'], rows: '091520|c1|c2|0|6|0|1', calls: 1, ...by, ...o });
+    const rdSet = (db, col, id, d, opt) => setDoc(doc(db, col, id), d, opt || {});
+    await check('radio: owner menyimpan satu tanggal', rdSet(O, 'radioDays', '2026-01-05', RD()), true);
+    await check('radio: owner menambah panggilan', rdSet(O, 'radioDays', '2026-01-05', RD({ calls: 2 })), true);
+    await check('radio: bukan owner DITOLAK', rdSet(W, 'radioDays', '2026-01-06', RD({ day: '2026-01-06', byUid: 'writer' })), false);
+    await check('radio: tanggal harus sama dengan id', rdSet(O, 'radioDays', '2026-01-06', RD()), false);
+    await check('radio: id bukan tanggal DITOLAK', rdSet(O, 'radioDays', 'x', RD({ day: 'x' })), false);
+    await check('radio: field asing DITOLAK', rdSet(O, 'radioDays', '2026-01-05', RD({ callerId: '7001' })), false);
+    await check('radio: atas nama orang lain DITOLAK', rdSet(O, 'radioDays', '2026-01-05', RD({ byUid: 'writer' })), false);
+    await check('radio: owner menyimpan nama', rdSet(O, 'radioContacts', 'names', { next: 2, unnamed: 0, list: { c1: { n: 'Budi', at: '' } }, lastUpload: { at: 1, byName: 'O' } }), true);
+    await check('radio: field asing di nama DITOLAK', rdSet(O, 'radioContacts', 'names', { next: 2, unnamed: 0, list: {}, ids: { c1: '7001' } }), false);
+    await check('radio: owner menyimpan ID', rdSet(O, 'radioIds', 'ids', { ids: { c1: '7001' } }), true);
+    await check('radio: owner menambah ID', rdSet(O, 'radioIds', 'ids', { ids: { c1: '7001', c2: 'abc1' } }), true);
+    await check('radio: ID yang sudah ada tidak bisa diganti', rdSet(O, 'radioIds', 'ids', { ids: { c1: '9999', c2: 'abc1' } }), false);
+    await check('radio: ID yang sudah ada tidak bisa hilang', rdSet(O, 'radioIds', 'ids', { ids: { c1: '7001' } }), false);
+    await check('radio: owner membaca ID', getDoc(doc(O, 'radioIds', 'ids')), true);
+    for (const [who, db] of [['staff', W], ['tanpa akses', N], ['belum masuk', env.unauthenticatedContext().firestore()]]) {
+        await check('radio: ' + who + ' TIDAK membaca ID', getDoc(doc(db, 'radioIds', 'ids')), false);
+        await check('radio: ' + who + ' TIDAK mendaftar ID', getDocs(collection(db, 'radioIds')), false);
+    }
+    await check('radio: akun aktif tanpa area membaca panggilan', getDocs(query(collection(N, 'radioDays'), orderBy('day', 'desc'))), true);
+    await check('radio: akun aktif membaca nama', getDoc(doc(N, 'radioContacts', 'names')), true);
+    await check('radio: belum masuk TIDAK membaca panggilan', getDocs(collection(env.unauthenticatedContext().firestore(), 'radioDays')), false);
+    const RF = '2026-01-07_120000_c1_c2_8', rf = o => ({ id: RF, day: '2026-01-07', ...by, ...o });
+    await check('radio: owner mengisi status darurat', rdSet(O, 'radioFollowups', RF, rf({ status: 'Uji coba' }), { merge: true }), true);
+    await check('radio: owner mengisi catatan', rdSet(O, 'radioFollowups', RF, rf({ note: 'uji' }), { merge: true }), true);
+    await check('radio: status asing DITOLAK', rdSet(O, 'radioFollowups', RF, rf({ status: 'x' }), { merge: true }), false);
+    await check('radio: catatan > 300 huruf DITOLAK', rdSet(O, 'radioFollowups', RF, rf({ note: 'x'.repeat(301) }), { merge: true }), false);
+    await check('radio: bukan owner mengubah status DITOLAK', rdSet(W, 'radioFollowups', RF, rf({ status: 'Uji coba', byUid: 'writer' }), { merge: true }), false);
+    await check('radio: akun aktif membaca status', getDocs(collection(N, 'radioFollowups')), true);
+    await check('radio: data tidak bisa dihapus dari aplikasi', deleteDoc(doc(O, 'radioDays', '2026-01-05')), false);
+
     await check('Job Types: pengelola anggota menyimpan daftar', setDoc(doc(PTM, 'masterLists', 'jobType'), { id: 'jobType', values: ['Tillage'] }), true);
     await check('Job Types: penulis laporan saja DITOLAK', setDoc(doc(as('writer'), 'masterLists', 'jobType'), { id: 'jobType', values: ['X'] }), false);
     await check('laporan: baris paddock (jobs) boleh disimpan', setDoc(doc(as('writer'), 'workLogs', 'wl_jobs'), { id: 'wl_jobs', task: 'olah', approval: 'pending',

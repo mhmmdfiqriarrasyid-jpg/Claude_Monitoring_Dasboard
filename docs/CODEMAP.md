@@ -16,7 +16,7 @@ kalau ada script di `index.html` yang tidak disebut di sini.
 2. `js/version.js` — `APP_VERSION` + penanda bagian termuat (`__otPartLoaded`)
 3. `script.js` — inti
 4. `js/*.js` (classic script, `data-part`, satu scope global) dalam urutan:
-   units-edit, implements, coa, damage-log, damage-photos, unit-profile, license-stock, team, shifts,
+   units-edit, implements, coa, radio, damage-log, damage-photos, unit-profile, license-stock, team, shifts,
    team-members, work-logs, report-calendar, leave, warehouse, learning, purchase, devices, vehicles,
    stock, decisions, recap, inspections, data-quality, master-lists, datacheck, paddocks,
    license-plan, offline-queue, pending-edits, pdf-tools, **boot** (harus terakhir dari parts)
@@ -52,6 +52,7 @@ Lainnya: `models3d-viewer.js` (di-`import()` oleh models3d.js), `models3d-frame.
 | Tickets (`tickets`) | `tickets.js` | notifikasi: `functions/ticketNotices.js` |
 | Kalender (`calendar`) | `calendar.js` | tidak menyimpan apa pun, hanya membaca |
 | PDF Tools (`tools`): merge & rotate, compress, edit & sign — all in the browser, nothing uploaded or stored | `js/pdf-tools.js` | pdf-lib (`vendor/pdf-lib.min.js`, lazy) writes, PDF.js (`loadPdfJs`, js/learning.js) draws; open to every active account; only `exportLog` entries (area `PDF Tools - …`) |
+| Trafik Radio HT (`radio`, 2.56.0, teks Indonesia): upload CSV panggilan, grafik per jam/harian, heatmap, peringkat tim, tindak lanjut darurat, dispatcher | `js/radio.js` | semua akun aktif membaca; upload, status darurat dan ID hanya owner; dibaca saat halaman dibuka, bukan saat login |
 | 3D Models | `models3d.js`, `models3d-viewer.js` (three.js di `vendor/three`) | |
 | Users & roles (`users`) | script.js "USER MANAGEMENT" (~8710), "PER-USER ACCESS" (~8397) | |
 | Master lists (Site/Brand/Company), paddock | `js/master-lists.js`, `js/paddocks.js` | |
@@ -85,6 +86,7 @@ pindah ke `js/`, pindahkan barisnya dari tabel ini ke tabel §2.
   nama koleksi ada di blok `const *_COL = …` (~baris 742). Tulis dari UI lewat `cloudWrite()` (script.js).
 - **Koleksi Firestore**: `units`, `implements`, `damageRecords`, `licenseStock`, `licenseRequirements`,
   `users`, `roles`, `history`, `userCategories`, `masterLists`, `coaRevisions` (2.54.0, append-only: id = nomor revisi, isi = daftar lengkap), `paddocks`, `damageComponents`,
+  `radioDays` (2.56.0: id = tanggal, panggilan dipadatkan dengan referensi c1, c2 …), `radioContacts/names` (referensi → nama), `radioIds/ids` (referensi → ID asli, **hanya owner**), `radioFollowups` (status + catatan panggilan darurat),
   `devices`, `stockItems`, `vehicles`, `fuelLogs`, `bast` (+ `bastKeys`, `bastSeq`), `purchaseRequests`,
   `learningItems`, `learningFiles`, `learningViews`, `projects`, `otJobs`, `tickets`, `ticketStaff`,
   `teamMembers`, `shifts`, `workLogs`, `leaveRequests`, `inspectionPlans`, `inspections`, `agriFacts`,
