@@ -1,5 +1,6 @@
 // 2.56.0 — Trafik Radio HT (js/radio.js): baca CSV, cegah data dobel, angka,
 // filter, tindak lanjut darurat, dispatcher, dan ID yang hanya untuk owner.
+// 2.58.0 (js/radio-charts.js): tab, grafik Talk Group / Repeater, periode, repeater per Talk Group.
 // Semua nama, ID dan angka di sini karangan.
 const { launch, BASE_URL } = require('./_env');
 
@@ -131,6 +132,9 @@ const { launch, BASE_URL } = require('./_env');
         t('hapus filter', kpi('total'), '12');
 
         // ---------- darurat ----------
+        t('halaman dibuka di Summary', ['r', 'd', 'e'].filter(k => !$('rtPanel-' + k).hidden), ['r']);
+        t('tab Emergency diberi jumlah belum dicek', [$('rtNavBadge').hidden, $('rtNavBadge').textContent], [false, '1']);
+        radioView('e');
         t('panggilan biasa ke grup darurat terpisah', [...$('rtEmTabs').children].map(x => x.textContent), ['Emergency call (1)', 'Panggilan biasa ke grup darurat (1)']);
         const sel = document.querySelector('[data-rt-status]');
         sel.value = 'Uji coba'; sel.dispatchEvent(new Event('change', { bubbles: true })); await tick();
@@ -163,6 +167,59 @@ const { launch, BASE_URL } = require('./_env');
         openRadioDispatchers(); document.querySelectorAll('#rtDispRows .btn-icon')[1].click(); await saveRadioDispatchers(); await tick();
         t('dispatcher dihapus dari daftar', radioDispatchers(db.names, db.ids).map(x => x.user), ['abc1']);
 
+        // ---------- grafik Summary: hitungan ----------
+        t('minggu dan bulan: tanggal berdata dari panjang penuh', [radioBuckets('w', '2026-01-05', '2026-01-13', new Set(['2026-01-05', '2026-01-07'])).map(b => [b.k, b.days, b.all]), radioBuckets('m', '2026-01-30', '2026-02-02', new Set(['2026-01-31'])).map(b => [b.k, b.days, b.all])],
+            [[['2026-01-05', 2, 7], ['2026-01-12', 0, 7]], [['2026-01', 1, 31], ['2026-02', 0, 28]]]);
+        t('Minggu masuk minggu yang dimulai Senin sebelumnya', [radioBucketKey('w', '2026-01-11'), radioBucketKey('w', '2026-01-12'), radioBucketKey('w', '2026-01-01')], ['2026-01-05', '2026-01-12', '2025-12-29']);
+        const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path'), pts = [[0, 50], [10, 5], [20, 5], [30, 90], [40, 88], [50, 0]];
+        probe.setAttribute('d', radioCurve(pts));
+        const ys = Array.from({ length: 400 }, (_, i) => probe.getPointAtLength(probe.getTotalLength() * i / 399).y);
+        t('kurva tidak melampaui data', [Math.min(...ys) >= -.01, Math.max(...ys) <= 90.01], [true, true]);
+        t('kurva putus di tanggal tanpa data dan tidak digambar di nol', [radioRuns([1, 2, null, 3, 4], (n, i) => [i, n]).split('M').length - 1, radioRuns([0, 0, 0], (n, i) => [i, n]), radioRuns([1, 0, 0, 0, 2], (n, i) => [i, n]).split('M').length - 1], [2, '', 2]);
+
+        // ---------- grafik Summary: halaman ----------
+        const shown = () => ['r', 'd', 'e'].filter(k => !$('rtPanel-' + k).hidden).join('');
+        radioView('r'); t('tab Summary; tanpa angka bila semua darurat sudah dicek', [shown(), $('rtNav-r').getAttribute('aria-selected'), $('rtNavBadge').hidden], ['r', 'true', true]);
+        radioView('e'); t('pindah tab', [shown(), $('rtNav-e').tabIndex, $('rtNav-r').tabIndex], ['e', 0, -1]);
+        $('rtNav-e').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); t('panah kanan dari tab terakhir ke yang pertama', shown(), 'r');
+        const list = k => [...$(k).querySelectorAll('.rt-row')].map(b => [b.querySelector('span').textContent, b.querySelector('b').textContent, b.getAttribute('aria-pressed')]);
+        const tipAt = (k, i) => $(k).querySelectorAll('.rt-c-hit')[i].dataset.rtTip.split('\\n');
+        t('daftar Talk Group: jumlah panggilan', list('rtTgList'), [['Tim Mawar', '7', 'true'], ['EMERGENCY / SOS', '2', 'true'], ['Tim Melati & Co (TM)', '1', 'true']]);
+        t('Hourly: rata-rata per hari (7 panggilan dari 2 tanggal)', tipAt('rtTgPlot', 9), ['Pukul 09.00–09.59', 'Total: 3,5 panggilan per hari', 'Tim Mawar: 3,5']);
+        t('contoh membaca ikut angkanya', /jam 09 dengan angka 3,5\\. Artinya, pukul 09\\.00–09\\.59 ada rata-rata 3,5 panggilan per hari ke Tim Mawar, dihitung dari 2 tanggal\\./.test($('rtTgExample').textContent), true);
+        t('panggilan bukan Talk Group disebut', /2 panggilan ke perorangan/.test($('rtTgHow').textContent), true);
+        radioPeriod('d');
+        t('Daily: tanggal tanpa data bukan nol', [0, 1, 2].map(i => tipAt('rtTgPlot', i).slice(0, 2)), [['Senin, 5 Jan 2026', 'Total: 7 panggilan'], ['Selasa, 6 Jan 2026', 'Tidak ada data'], ['Rabu, 7 Jan 2026', 'Total: 3 panggilan']]);
+        radioPeriod('w');
+        t('Weekly: jumlah, minggu belum lengkap ditandai', [tipAt('rtTgPlot', 0).slice(0, 3), $('rtTgPlot').querySelectorAll('.rt-c-bar--part').length, /5 Jan\\*/.test($('rtTgPlot').textContent)], [['5 Jan sampai 11 Jan 2026', '2 dari 7 tanggal punya data', 'Total: 10 panggilan'], 1, true]);
+        radioPeriod('m');
+        t('Monthly', [tipAt('rtTgPlot', 0).slice(0, 3), /baru berisi satu bulan/.test($('rtTgHow').textContent)], [['Januari 2026', '2 dari 31 tanggal punya data', 'Total: 10 panggilan'], true]);
+        radioPeriod('h');
+        const mawar = $('rtTgList').firstElementChild.dataset.s, lines = () => $('rtTgPlot').querySelectorAll('.rt-c-line').length, grey = () => $('rtTgPlot').querySelectorAll('.rt-c-rest').length;
+        radioPick('tg', mawar); t('lepas warna: garisnya jadi abu-abu, tidak hilang', [lines(), grey(), list('rtTgList')[0][2]], [2, 1, 'false']);
+        radioPick('tg', 'all'); t('warnai semua', [lines(), grey(), $('rtTgAll').disabled], [3, 0, true]);
+        radioPick('tg'); t('kembali ke 3 teratas', [lines(), $('rtTgTop').disabled], [3, true]);
+
+        // ---------- repeater per Talk Group ----------
+        t('belum diatur: ajakan, filter Repeater disembunyikan', [$('rtRpChart').hidden, /Atur repeater/.test($('rtRpNone').textContent), $('rtRp').closest('label').hidden], [true, true, true]);
+        openRadioRepeaters();
+        const rpRow = name => [...document.querySelectorAll('#rtRpRows .rt-rp__row')].find(r => r.textContent.includes(name)), setRp = (name, rp, sl) => { rpRow(name).querySelector('[data-k="rp"]').value = rp; rpRow(name).querySelector('[data-k="sl"]').value = sl; };
+        t('dialog: satu baris per Talk Group', document.querySelectorAll('#rtRpRows .rt-rp__row').length, 3);
+        setRp('Tim Mawar', 0, 1); await saveRadioRepeaters();
+        t('slot tanpa repeater ditolak', /tanpa repeater/.test(toasts.pop()), true);
+        setRp('Tim Mawar', 5, 2); setRp('EMERGENCY', 4, 1); await saveRadioRepeaters(); await tick();
+        t('tersimpan di dokumen nama, tanpa ID dan tanpa kolom baru', [Object.keys(db.names).filter(k => !['next', 'unnamed', 'list', 'lastUpload'].includes(k)), db.names.list[mawar].rp, db.names.list[mawar].sl, $('radioRpModal').classList.contains('open')], [[], 5, 2, false]);
+        // Mawar: 6 + 7 + 4 x 10 + 20 = 73 detik; darurat: 8 + 2 = 10 detik.
+        t('menit bicara per repeater, slot terpisah', [list('rtRpList').map(x => x.slice(0, 2)), $('rtRpList').querySelector('small').textContent], [[['Repeater 5', '1,2'], ['Repeater 4', '0,2']], 'Slot 1: 0 · Slot 2: 1,2']);
+        t('Talk Group tanpa repeater disebut', /3 panggilan ke Talk Group atau nomor yang belum punya repeater/.test($('rtRpHow').textContent), true);
+        $('rtRp').value = '4'; radioFilter();
+        t('filter Repeater', [kpi('total'), list('rtRpList').map(x => x[0])], ['2', ['Repeater 4']]);
+        radioClearFilter();
+        t('hapus filter juga mengosongkan Repeater', [$('rtRp').value, kpi('total')], ['', '12']);
+        await upload(file([row('Budi Baru(7001)', 'Tim Mawar(41)', '2026-01-05 09:15:20', '00:00:06')]));
+        openRadioDispatchers(); await saveRadioDispatchers(); await tick();
+        t('upload dan simpan dispatcher tidak menghapus repeater', radioRepeater(mawar), { rp: 5, sl: 2 });
+
         // ---------- ekspor ----------
         const out = []; window.exportXlsx = (name, head, rows) => { out.push({ name, head, rows }); return Promise.resolve(true); };
         await exportRadio();
@@ -174,6 +231,7 @@ const { launch, BASE_URL } = require('./_env');
         t('staff: halaman terbuka dengan angka yang sama', [currentView, kpi('total')], ['radio', '12']);
         t('staff: tidak meminta dokumen ID', idsAsked, 0);
         t('staff: tidak ada ID di halaman', ['7001', '7002', '7003', '8001', 'abc1', '65001', '(41)'].filter(x => text().includes(x)), []);
+        t('staff: melihat grafik repeater, tidak bisa mengaturnya', [$('rtRpBtn').hidden, list('rtRpList').length, (openRadioRepeaters(), $('radioRpModal').classList.contains('open'))], [true, 2, false]);
         t('staff: tanpa upload, dispatcher, dan ubah status', [$('rtUpBtn').hidden, $('rtDispBtn').hidden, document.querySelectorAll('[data-rt-status], [data-rt-note]').length], [true, true, 0]);
         t('staff: melihat status dan catatan sebagai teks', [/Uji coba/.test($('rtEmBody').textContent), $('rtEmBody').querySelector('b')], [true, null]);
         await exportRadio();

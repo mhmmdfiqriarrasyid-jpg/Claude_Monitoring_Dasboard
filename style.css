@@ -12094,7 +12094,7 @@ body[data-ro-implements] #implCard :is(.impl-row .coa-col__item, .impl-list__hea
 .rst-opt--danger:has(input:checked) { border-color: var(--danger); }
 
 /* ============================================================
-   Trafik Radio HT (2.56.0, js/radio.js)
+   Radio Traffic (2.56.0, js/radio.js, js/radio-charts.js)
    ============================================================ */
 #viewRadio [hidden], #radioUploadModal [hidden] { display: none !important; }
 #viewRadio h2 { margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 1.35; color: var(--text); }
@@ -12105,8 +12105,10 @@ body[data-ro-implements] #implCard :is(.impl-row .coa-col__item, .impl-list__hea
 .rt-head > div { min-width: 0; }
 .rt-head p { font-size: 13px; color: var(--text-secondary); }
 .rt-head .btn { flex: none; }
-.rt-filters { display: grid; grid-template-columns: repeat(2, 160px) minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-bottom: 8px; padding: 14px 16px; }
+.rt-filters { display: flex; align-items: end; gap: 12px; margin-bottom: 8px; padding: 14px 16px; }
 .rt-filters > label { display: grid; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.rt-filters > label:not(.rt-check) { flex: 1 1 130px; }
+.rt-filters > label:nth-child(3) { flex-grow: 2.5; }
 .rt-filters :is(.form-input, .form-select) { width: 100%; min-width: 0; height: 44px; font-weight: 400; }
 .rt-filters > .rt-check { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 14px; font-weight: 400; color: var(--text); cursor: pointer; }
 .rt-check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
@@ -12204,9 +12206,65 @@ body[data-ro-implements] #implCard :is(.impl-row .coa-col__item, .impl-list__hea
 .rt-disp__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 10px; margin-bottom: 12px; }
 .rt-disp__row label { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); }
 .rt-disp__row .form-input { width: 100%; min-width: 0; }
+/* Summary charts (2.58.0, js/radio-charts.js) */
+.rt-nav { display: flex; gap: 4px; margin: 4px 0 16px; border-bottom: 1px solid var(--border-strong); }
+.rt-nav button { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; margin-bottom: -1px; padding: 0 18px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+.rt-nav button:hover { color: var(--text); }
+.rt-nav [aria-selected="true"] { border-color: var(--primary); color: var(--primary); }
+.rt-nav b { min-width: 24px; padding: 1px 7px; border-radius: 99px; background: var(--danger-tint); color: var(--danger-strong); font-size: 12px; line-height: 20px; text-align: center; }
+.rt-per { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
+.rt-per .rt-tabs { flex-wrap: nowrap; margin: 0; }
+.rt-lead { margin: 2px 0 18px; font-size: 14px; color: var(--text-secondary); }
+.rt-lead b { color: var(--text); }
+.rt-chart__grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 32px; }
+.rt-chart__none { display: grid; justify-items: start; gap: 12px; margin-top: 6px; font-size: 14px; color: var(--text-secondary); }
+.rt-c { display: block; width: 100%; overflow: visible; font-size: 12px; }
+.rt-c text { fill: var(--text-secondary); }
+.rt-c .rt-c-title { font-size: 13px; font-weight: 600; fill: var(--text); }
+.rt-c :is(.rt-c-value, .rt-c-peak) { font-weight: 700; fill: var(--text); font-variant-numeric: tabular-nums; }
+.rt-c-peak { stroke: var(--card); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+.rt-c-grid { stroke: var(--border); }
+.rt-c-axis { stroke: var(--text-light); }
+.rt-c pattern path { stroke: var(--border-strong); stroke-width: 2; }
+.rt-c-bar--part { fill-opacity: .45; }
+.rt-c-line { fill: none; stroke-width: 3; stroke-linejoin: round; }
+.rt-c-rest { fill: none; stroke: #CBD2DC; stroke-width: 1.5; }
+.rt-c-restdot { fill: #CBD2DC; }
+.rt-c-ring { fill: var(--card); }
+.rt-c-hit { fill: transparent; }
+.rt-c-hit:is(:hover, :focus-visible) { fill: var(--text); fill-opacity: .06; outline: none; }
+.rt-chart--focus :is(.rt-c-line, .rt-c-dot, .rt-c-peak):not(.on) { opacity: .15; }
+.rt-chart--focus .rt-c-rest.on { stroke: var(--text); stroke-width: 3; }
+.rt-list__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 8px; font-size: 13px; color: var(--text-secondary); }
+.rt-list__acts { display: flex; gap: 18px; padding-bottom: 4px; }
+.rt-list__acts .rt-link { font-size: 13px; }
+.rt-link:disabled { font-weight: 400; color: var(--text-secondary); text-decoration: none; cursor: default; }
+.rt-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; width: 100%; min-height: 40px; padding: 6px 8px; border: 0; border-top: 1px solid var(--border); background: none; font: inherit; font-size: 14px; line-height: 1.3; text-align: left; color: var(--text); cursor: pointer; }
+.rt-row:hover { background: var(--surface-sunken); }
+.rt-row span { overflow-wrap: anywhere; }
+.rt-row b { font-variant-numeric: tabular-nums; }
+.rt-row small { grid-column: 2 / -1; font-size: 12px; color: var(--text-secondary); }
+.rt-row i { justify-self: center; width: 16px; height: 16px; border: 1.5px solid var(--text-light); border-radius: 5px; }
+.rt-row[aria-pressed="true"] i { border-color: var(--c); background: var(--c); }
+.rt-row[aria-pressed="true"] .rt-row__again { background: repeating-linear-gradient(135deg, var(--c) 0 3px, var(--card) 3px 5px); }
+.rt-row[aria-pressed="true"] span { font-weight: 600; }
+.rt-row[aria-pressed="false"] { color: var(--text-secondary); }
+.rt-row[aria-pressed="false"] b { font-weight: 400; }
+.rt-example { margin-top: 18px; padding: 12px 16px; border-radius: 10px; background: var(--primary-lighter); font-size: 14px; line-height: 1.5; color: var(--text); }
+.rt-how { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 24px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.rt-how > div { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 10px; }
+.rt-how > p { grid-column: 1 / -1; }
+.rt-how b { display: block; color: var(--text); }
+.rt-how svg { width: 34px; height: 18px; overflow: visible; }
+.rt-how .rt-c-rest { stroke-width: 2.5; }
+.rt-rp__row { display: grid; grid-template-columns: minmax(0, 1fr) 160px 120px; align-items: center; gap: 8px 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.rt-rp__row span { overflow-wrap: anywhere; }
+.rt-rp__row .form-select { width: 100%; min-width: 0; }
 @media (max-width: 1100px) {
+    .rt-chart__grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .rt-how { grid-template-columns: 1fr 1fr; }
     .rt-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .rt-filters { grid-template-columns: 1fr 1fr; }
+    .rt-filters { display: grid; grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 639px) {
     #viewRadio .page-head__actions { width: 100%; }
@@ -12218,6 +12276,13 @@ body[data-ro-implements] #implCard :is(.impl-row .coa-col__item, .impl-list__hea
     .rt-filters > label:nth-child(n+3) { grid-column: 1 / -1; }
     .rt-filters input[type="date"] { padding-inline: 8px; }
     .rt-rank p { grid-template-columns: minmax(0, 1fr) 46px 48px 62px; gap: 6px; font-size: 13px; }
+    .rt-nav button { flex: 1; justify-content: center; padding: 0 6px; }
+    .rt-per .rt-tabs { width: 100%; gap: 6px; }
+    .rt-per .rt-tabs button { flex: 1; min-height: 44px; padding: 0 4px; }
+    .rt-row { min-height: 44px; }
+    .rt-how { grid-template-columns: minmax(0, 1fr); }
+    .rt-rp__row { grid-template-columns: 1fr 1fr; }
+    .rt-rp__row span { grid-column: 1 / -1; }
     .rt-em thead { display: none; }
     .rt-em :is(table, tbody) { display: block; }
     .rt-em tr { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--border); }

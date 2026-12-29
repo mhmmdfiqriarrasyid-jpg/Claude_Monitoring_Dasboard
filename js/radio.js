@@ -1,6 +1,6 @@
-// @part radio — Trafik Radio HT: CSV upload, hourly / daily charts, team ranking and emergency follow-up
+// @part radio — Radio Traffic: CSV upload, hourly / daily charts, Talk Group ranking and emergency follow-up
 // ============================================================
-// TRAFIK RADIO HT (2.56.0)
+// RADIO TRAFFIC (2.56.0; summary charts and repeaters: js/radio-charts.js)
 // ------------------------------------------------------------
 // The radio system exports one CSV row per recorded call. The page text is
 // Indonesian on purpose (the owner's spec); the rest of the app is English.
@@ -197,6 +197,7 @@ const _rt = { state: 'load', why: '', unsubs: [], started: false, limit: RADIO_D
     rows: [], has: new Set(), min: '', max: '', from: '', to: '', table: { h: false, d: false }, tab: 'e', upload: null, busy: false, emStale: false };
 
 function stopRadio() {
+    _radioChartsReset();
     _rt.unsubs.forEach(u => { try { u(); } catch (_) {} });
     Object.assign(_rt, { state: 'load', why: '', unsubs: [], started: false, limit: RADIO_DAYS_STEP, days: null, names: null, ids: null, follow: new Map(),
         rows: [], has: new Set(), min: '', max: '', from: '', to: '', tab: 'e', upload: null, busy: false, emStale: false });
@@ -249,7 +250,7 @@ function _radioRebuild() {
         .sort((x, y) => (x.day + x.t < y.day + y.t ? -1 : x.day + x.t > y.day + y.t ? 1 : 0));
     _rt.has = new Set(_rt.rows.map(r => r.day));
     _rt.min = _rt.rows.length ? _rt.rows[0].day : ''; _rt.max = _rt.rows.length ? _rt.rows[_rt.rows.length - 1].day : '';
-    // A team is a named contact that was called as a group; the rest is "Lainnya".
+    // A Talk Group is a named contact that was called as a group; the rest is "Lainnya".
     _rt.groups = new Set(_rt.rows.filter(r => /group|emergency/i.test(r.type)).map(r => r.b)
         .filter(ref => { const e = _rt.names.list[ref]; return e && e.n && !e.d; }));
     _rt.state = _rt.rows.length ? 'ok' : 'empty';
@@ -278,8 +279,9 @@ function _rtWho(ref) { const id = radioIdText(ref); return radioName(ref) + (id 
 function renderRadioView() {
     _radioStart();
     const $ = id => document.getElementById(id), st = _rt.state, ok = st === 'ok', owner = isOwner();
-    $('rtUpBtn').hidden = $('rtDispBtn').hidden = !owner;
+    $('rtUpBtn').hidden = $('rtDispBtn').hidden = $('rtRpBtn').hidden = !owner;
     $('rtUpBtn').disabled = $('rtDispBtn').disabled = !(ok || st === 'empty') || !_rt.ids;
+    $('rtRpBtn').disabled = !ok || !_rt.ids;
     $('rtExportBtn').disabled = !ok;
     $('rtPage').hidden = !ok; $('rtState').hidden = ok;
     const up = _rt.names && _rt.names.lastUpload;
@@ -296,8 +298,12 @@ function renderRadioView() {
     if (_rt.to && (_rt.to < _rt.min || _rt.to > _rt.max)) _rt.to = '';
     [['rtFrom', _rt.from || _rt.min], ['rtTo', _rt.to || _rt.max]].forEach(([id, v]) => { const e = $(id); e.min = _rt.min; e.max = _rt.max; if (e.value !== v) e.value = v; });
     const fill = (id, opts) => { const e = $(id), was = e.value; e.innerHTML = opts.map(o => `<option value="${escapeHtml(o[0])}">${escapeHtml(o[1])}</option>`).join(''); e.value = opts.some(o => o[0] === was) ? was : ''; };
-    fill('rtTeam', [['', 'Semua tim'], ...[..._rt.groups].map(r => [r, _rtWho(r)]).sort((a, b) => a[1].localeCompare(b[1])), ['*', 'Lainnya (bukan tim)']]);
+    fill('rtTeam', [['', 'Semua Talk Group'], ...[..._rt.groups].map(r => [r, _rtWho(r)]).sort((a, b) => a[1].localeCompare(b[1])), ['*', 'Lainnya (bukan Talk Group)']]);
     fill('rtType', [['', 'Semua jenis'], ...[...new Set(_rt.rows.map(r => r.type))].sort().map(t => [t, t])]);
+    const rps = radioRepeaters();
+    fill('rtRp', [['', 'Semua repeater'], ...rps.map(n => [String(n), `Repeater ${n}`])]);
+    $('rtRp').closest('label').hidden = !rps.length;
+    radioView(_rtc.view);
     _radioRenderBody();
 }
 function radioFilter(id) {
@@ -310,15 +316,15 @@ function radioFilter(id) {
 }
 function radioClearFilter() {
     _rt.from = _rt.to = '';
-    ['rtTeam', 'rtType'].forEach(i => { document.getElementById(i).value = ''; });
+    ['rtTeam', 'rtRp', 'rtType'].forEach(i => { document.getElementById(i).value = ''; });
     document.getElementById('rtZero').checked = false;
     renderRadioView();
 }
-function _radioFiltered() { return !!(_rt.from || _rt.to) || filtersActive(['rtTeam', 'rtType', 'rtZero']); }
+function _radioFiltered() { return !!(_rt.from || _rt.to) || filtersActive(['rtTeam', 'rtRp', 'rtType', 'rtZero']); }
 function radioRows() {
-    const v = i => document.getElementById(i).value, team = v('rtTeam'), type = v('rtType'), noZero = document.getElementById('rtZero').checked;
+    const v = i => document.getElementById(i).value, team = v('rtTeam'), type = v('rtType'), rp = +v('rtRp'), noZero = document.getElementById('rtZero').checked;
     const from = _rt.from || _rt.min, to = _rt.to || _rt.max;
-    return _rt.rows.filter(r => r.day >= from && r.day <= to && (!team || (team === '*' ? !_rt.groups.has(r.b) : r.b === team)) && (!type || r.type === type) && (!noZero || r.sec > 0));
+    return _rt.rows.filter(r => r.day >= from && r.day <= to && (!team || (team === '*' ? !_rt.groups.has(r.b) : r.b === team)) && (!rp || (radioRepeater(r.b) || {}).rp === rp) && (!type || r.type === type) && (!noZero || r.sec > 0));
 }
 function radioFollow(r) { const f = _rt.follow.get(r.id) || {}; return { status: RADIO_STATUS.includes(f.status) ? f.status : RADIO_STATUS[0], note: f.note || '' }; }
 function radioTeams(s) {
@@ -352,11 +358,14 @@ function _radioRenderBody() {
     $('rtKpi').innerHTML = [
         ['total', 'Total panggilan', _rtn(s.total), `di ${s.days.size} tanggal`],
         ['peak', 'Jam tersibuk', _rtHour(s.peak), `${_rtn(s.hours[s.peak])} panggilan`, 1],
-        ['team', 'Tim teratas', top.ref === '*' ? 'Bukan tim' : escapeHtml(radioName(top.ref)), `${_rtn(top.n)} panggilan (${pct(top.n)})`, 1],
+        ['team', 'Talk Group teratas', top.ref === '*' ? 'Bukan Talk Group' : escapeHtml(radioName(top.ref)), `${_rtn(top.n)} panggilan (${pct(top.n)})`, 1],
         ['avg', 'Rata-rata durasi', `${_rt1(s.avg)} detik`, 'per panggilan tercatat'],
         ['median', 'Median durasi', `${s.median % 1 ? _rt1(s.median) : s.median} detik`, 'nilai tengah durasi'],
         ['em', 'Panggilan darurat', _rtn(_rtCount(em)), `${_rtn(open)} belum dicek`]
     ].map(k => `<div data-kpi="${k[0]}"${k[4] ? ' class="rt-kpi--text"' : ''}><small>${k[1]}</small><b>${k[2]}</b><small>${k[3]}</small></div>`).join('');
+
+    _radioBadge(open);
+    _radioRenderCharts(rows);
 
     // Per hour
     const hm = s.hours[s.peak], ht = _rtNice(hm);
@@ -386,7 +395,7 @@ function _radioRenderBody() {
 
     // Ranking
     const tm = Math.max(...teams.map(t => t.n));
-    $('rtRank').innerHTML = '<div class="rt-rank__head"><p><span>Tim</span><span>Jumlah</span><span>Persen</span><span>Rata-rata</span></p></div>' + teams.map(t => `<div${t.ref === '*' ? ' class="rt-rank__rest"' : ''}><p><span>${t.ref === '*' ? 'Lainnya <small>perorangan dan nomor tanpa nama</small>' : escapeHtml(_rtWho(t.ref))}</span><b>${_rtn(t.n)}</b><span>${pct(t.n)}</span><span>${_rt1(t.sec / t.n)} dtk</span></p><u style="width:${t.n / tm * 100}%${t.ref === '*' ? '' : `;background:${radioHue(t.n / tm)}`}"></u></div>`).join('');
+    $('rtRank').innerHTML = '<div class="rt-rank__head"><p><span>Talk Group</span><span>Jumlah</span><span>Persen</span><span>Rata-rata</span></p></div>' + teams.map(t => `<div${t.ref === '*' ? ' class="rt-rank__rest"' : ''}><p><span>${t.ref === '*' ? 'Lainnya <small>perorangan dan nomor tanpa nama</small>' : escapeHtml(_rtWho(t.ref))}</span><b>${_rtn(t.n)}</b><span>${pct(t.n)}</span><span>${_rt1(t.sec / t.n)} dtk</span></p><u style="width:${t.n / tm * 100}%${t.ref === '*' ? '' : `;background:${radioHue(t.n / tm)}`}"></u></div>`).join('');
     _radioRenderEmergency(rows, em);
 }
 // Ordinary calls to the emergency group are easy to miss, so they get their own list.
@@ -443,7 +452,7 @@ async function saveRadioFollowup(id, change) {
 async function exportRadio() {
     const owner = isOwner(), rows = radioRows();
     if (!rows.length) { showToast('Tidak ada panggilan untuk diekspor', 'warning'); return; }
-    const head = ['Tanggal', 'Waktu', 'Pemanggil', ...(owner ? ['ID pemanggil'] : []), 'Tim yang dituju', ...(owner ? ['ID tujuan'] : []), 'Jenis panggilan', 'Durasi (detik)', 'Baris kembar', 'Tindak lanjut', 'Catatan'];
+    const head = ['Tanggal', 'Waktu', 'Pemanggil', ...(owner ? ['ID pemanggil'] : []), 'Talk Group yang dituju', ...(owner ? ['ID tujuan'] : []), 'Jenis panggilan', 'Durasi (detik)', 'Baris kembar', 'Tindak lanjut', 'Catatan'];
     const out = [];
     rows.forEach(r => {
         const f = r.type === RADIO_EMERGENCY ? radioFollow(r) : { status: '', note: '' }, t = `${r.t.slice(0, 2)}:${r.t.slice(2, 4)}:${r.t.slice(4)}`;
@@ -592,8 +601,13 @@ function _radioShowTip(e) {
     if (!m) { tip.hidden = true; return; }
     tip.textContent = m.dataset.rtTip; tip.hidden = false;
     const r = m.getBoundingClientRect(), y = (m.querySelector('u') || m).getBoundingClientRect().top;
-    tip.style.left = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + 'px';
-    tip.style.top = Math.max(8, y - tip.offsetHeight - 8) + 'px';
+    let left = r.left + r.width / 2 - tip.offsetWidth / 2, top = y - tip.offsetHeight - 8;
+    if (m.closest('.rt-chart')) {   // a tall column: beside it, so the curves stay in view
+        left = r.right + 10 + tip.offsetWidth < window.innerWidth - 8 ? r.right + 10 : r.left - tip.offsetWidth - 10;
+        top = Math.min(window.innerHeight - tip.offsetHeight - 8, r.top);
+    }
+    tip.style.left = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, left)) + 'px';
+    tip.style.top = Math.max(8, top) + 'px';
 }
 document.addEventListener('DOMContentLoaded', () => {
     const view = document.getElementById('viewRadio');

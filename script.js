@@ -976,7 +976,7 @@ function setupEventListeners() {
 // The value is a function NAME, not the function: most of these are defined
 // further down this file and would be undefined at this point.
 const MODAL_CLOSERS = {
-    radioUploadModal: 'closeRadioUpload', radioDispModal: 'closeRadioDispatchers',   // 2.56.0
+    radioUploadModal: 'closeRadioUpload', radioDispModal: 'closeRadioDispatchers', radioRpModal: 'closeRadioRepeaters',   // 2.56.0, 2.58.0
     coaFormModal: 'closeCoaForm', coaImportModal: 'closeCoaImport', coaHistoryModal: 'closeCoaHistory',   // 2.54.0
     bastImportModal: 'closeBastImport', bastFormModal: 'closeBastForm',   // 2.46.0
     devReturnModal: 'closeDeviceReturn',                                  // 2.47.0
