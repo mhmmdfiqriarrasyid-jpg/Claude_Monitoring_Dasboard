@@ -84,8 +84,8 @@ const LIC_PAID = ['SF-RTK', 'G5 Advance'];
 const LIC_REQ_OPTIONS = { gps: ['', 'SF-1', 'SF-RTK'], display: ['', 'G5 Basic', 'G5 Advance'] };
 let licenseTab = 'stock';
 // Master lists (Site / Brand / Company). An empty list means "anything goes".
-let masterLists = { site: [], brand: [], heavyBrand: [], company: [], damageType: [], jobType: [], implGroup: [], learnCategory: [], deviceType: [], uom: [], jobCategory: [], department: [], ticketCategory: [] };
-const MASTER_KINDS = ['site', 'brand', 'heavyBrand', 'company', 'damageType', 'jobType', 'implGroup', 'learnCategory', 'deviceType', 'uom', 'jobCategory', 'department', 'ticketCategory'];
+let masterLists = { site: [], brand: [], heavyBrand: [], company: [], damageType: [], jobType: [], implGroup: [], learnCategory: [], deviceType: [], uom: [], jobCategory: [], department: [], ticketCategory: [], projectType: [] };
+const MASTER_KINDS = ['site', 'brand', 'heavyBrand', 'company', 'damageType', 'jobType', 'implGroup', 'learnCategory', 'deviceType', 'uom', 'jobCategory', 'department', 'ticketCategory', 'projectType'];
 const MASTER_DEF = {
     site:    { label: 'Site',    plural: 'Sites',     edit: ['editUnits'],              view: ['editUnits'],
                hint: 'Used by every unit (both groups).' },
@@ -119,6 +119,10 @@ const MASTER_DEF = {
     // is shared with. Empty = the built-in choices (OT_JOB_CATEGORIES, OT_DEPARTMENTS).
     ticketCategory: { label: 'Ticket Category', plural: 'Ticket Categories', edit: ['tickets'], view: ['tickets'],
                hint: 'What a ticket is about (GPS / RTK signal, Display, Radio / HT, …). While empty, the built-in list is used.' },
+    // 2.60.0: extra project types. Like damageType it only adds choices: the
+    // three built-in ones (PJ_TYPES in projects.js) always stay.
+    projectType: { label: 'Project Type', plural: 'Project Types', edit: ['projects'], view: ['projects'],
+               hint: 'Extra types for projects, next to Precision – Agriculture, Precision – Heavy Equipment and Other / Infrastructure.' },
     jobCategory: { label: 'Job Category', plural: 'Job Categories', edit: ['projects'], view: ['projects'],
                hint: 'Kinds of jobs outside the Daily Report (Calibration, Implement install, Meeting, …). While empty, the built-in list is used.' },
     department: { label: 'Department', plural: 'Departments', edit: ['projects'], view: ['projects'],
@@ -7741,7 +7745,7 @@ function tearDownCloudSync(opts) {
     // What was typed belongs to the account that typed it.
     if (!sameUser && typeof clearUnsent === 'function') clearUnsent();
     licenseRequirements = [];
-    masterLists = { site: [], brand: [], heavyBrand: [], company: [], damageType: [], jobType: [], implGroup: [], learnCategory: [], deviceType: [], uom: [], jobCategory: [], department: [], ticketCategory: [] };
+    masterLists = { site: [], brand: [], heavyBrand: [], company: [], damageType: [], jobType: [], implGroup: [], learnCategory: [], deviceType: [], uom: [], jobCategory: [], department: [], ticketCategory: [], projectType: [] };
     if (cloudDamageComponentsUnsub) { try { cloudDamageComponentsUnsub(); } catch (_) {} cloudDamageComponentsUnsub = null; }
     if (cloudDevicesUnsub) { try { cloudDevicesUnsub(); } catch (_) {} cloudDevicesUnsub = null; }
     if (cloudPurchaseUnsub) { try { cloudPurchaseUnsub(); } catch (_) {} cloudPurchaseUnsub = null; }

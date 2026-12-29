@@ -703,6 +703,13 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   **Resources** (Learning Center, 3D Models, PDF Tools). Fleet, Admin dan hak akses tidak berubah. "Trafik
   Radio HT" kini bernama "Radio Traffic" di menu, judul halaman dan nama file ekspor.
 
+  **2.60.0 — Type project bisa ditambah** (dijaga `tests/projects_test.js`, `rules_test`): master list baru
+  `masterLists/projectType` (Master lists → **Project Types**, edit oleh pemegang edit `projects`) menambah
+  pilihan di samping tiga Type bawaan, yang selalu tetap ada. Bisa juga langsung dari form project lewat
+  *Add type*. Type bawaan disimpan sebagai key (`agri`/`heavy`/`other`), Type tambahan sebagai namanya; rename
+  di Master lists ikut mengubah project-nya, dan Type yang dihapus dari daftar tetap terbaca di project lama.
+  **Perlu deploy `firestore.rules`.**
+
   **2.59.0 — Radio Traffic: lama pemakaian** (dijaga `tests/radio_test.js`): Talk Group Traffic punya pilihan
   Calls / Duration, kartu "Total pemakaian" menggantikan "Median durasi", dan tab Details punya bagian "Lama
   pemakaian per jam" (pilih dari jam berapa sampai jam berapa; rata-rata per hari, total, dan yang bersamaan

@@ -61,15 +61,23 @@ function masterUsage(kind) {
     if (kind === 'deviceType') (warehouseDevices || []).forEach(d => add(d.type));
     if (kind === 'uom') (purchaseRequests || []).forEach(r => (r.items || []).forEach(it => add(it.uom)));
     if (kind === 'jobCategory') (otJobs || []).forEach(j => add(j.category));
+    if (kind === 'projectType') (projects || []).forEach(p => { if (!PJ_TYPES.some(t => t.key === p.type)) add(p.type); });
     if (kind === 'ticketCategory') (tickets || []).forEach(t => add(t.category));
     if (kind === 'department') { (projects || []).forEach(p => (p.departments || []).forEach(d => add(d.name))); (otJobs || []).forEach(j => add(j.requestedBy)); }
     return counts;
 }
-const MASTER_USED_NOUN = { site: 'unit', brand: 'implement', heavyBrand: 'unit', company: 'member', damageType: 'damage record', jobType: 'report line', implGroup: 'implement', learnCategory: 'material', deviceType: 'device', uom: 'request item', jobCategory: 'job', department: 'project or job', ticketCategory: 'ticket' };
+const MASTER_USED_NOUN = { site: 'unit', brand: 'implement', heavyBrand: 'unit', company: 'member', damageType: 'damage record', jobType: 'report line', implGroup: 'implement', learnCategory: 'material', deviceType: 'device', uom: 'request item', jobCategory: 'job', department: 'project or job', ticketCategory: 'ticket', projectType: 'project' };
+// These lists only add choices next to the built-in ones; an entry may not repeat a built-in one.
+const MASTER_ADDS_ONLY = ['damageType', 'projectType'];
+function masterBuiltIn(kind, v) {
+    const names = kind === 'damageType' ? DAMAGE_TYPES.concat(Object.values(DAMAGE_TYPE_LABEL))
+        : kind === 'projectType' ? PJ_TYPES.flatMap(t => [t.key, t.label]) : [];
+    return names.some(t => t.toLowerCase() === v.toLowerCase() || (_simKey(v) && _simKey(t) === _simKey(v)));
+}
 
 function applyMasterListsSnapshot(docs) {
     _markLoaded('masterLists');
-    const next = { site: [], brand: [], heavyBrand: [], company: [], damageType: [], jobType: [], implGroup: [], learnCategory: [], deviceType: [], uom: [], jobCategory: [], department: [], ticketCategory: [] };
+    const next = { site: [], brand: [], heavyBrand: [], company: [], damageType: [], jobType: [], implGroup: [], learnCategory: [], deviceType: [], uom: [], jobCategory: [], department: [], ticketCategory: [], projectType: [] };
     (docs || []).forEach(d => {
         if (MASTER_KINDS.includes(d.id) && Array.isArray(d.values)) next[d.id] = _masterSorted(d.values);
     });
@@ -92,6 +100,7 @@ function populateMasterDatalists() {
     fill('heavyBrandList', masterListActive('heavyBrand') ? masterLists.heavyBrand : sorted(masterUsage('heavyBrand')));
     fill('implGroupList', masterListActive('implGroup') ? masterLists.implGroup : sorted(masterUsage('implGroup')));
     fill('companyList', companySuggestions());
+    refreshProjectTypes();
 }
 
 // ---- Modal ----
@@ -115,7 +124,7 @@ const MASTER_TAB_GROUPS = [
     { label: 'Team & reports',   kinds: ['company', 'jobType', 'paddock'] },
     { label: 'Damage, warehouse & purchase', kinds: ['damageType', 'deviceType', 'uom'] },
     { label: 'Learning Center',  kinds: ['learnCategory'] },
-    { label: 'Projects, jobs & tickets', kinds: ['jobCategory', 'department', 'ticketCategory'] }
+    { label: 'Projects, jobs & tickets', kinds: ['projectType', 'jobCategory', 'department', 'ticketCategory'] }
 ];
 function renderMasterLists() {
     const tabs = document.getElementById('mlTabs');
@@ -145,7 +154,7 @@ function renderMasterLists() {
         .reduce((n, e) => n + e[1], 0);
     const outside = [...usage.entries()].filter(([v]) => !masterMatch(_mlKind, v)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 
-    document.getElementById('mlIntro').textContent = list.length
+    document.getElementById('mlIntro').textContent = MASTER_ADDS_ONLY.includes(_mlKind) ? def.hint : list.length
         ? `${def.hint} Only these ${def.plural.toLowerCase()} can be chosen.`
         : `${def.hint} The list is empty, so any text is accepted. Add entries — or fill it from the values in use — to make it the only choice.`;
     document.getElementById('mlAddForm').style.display = canEdit ? '' : 'none';
@@ -212,8 +221,7 @@ function _saveMasterList(kind, values, what) {
     );
 }
 
-function addMasterValue(value) {
-    const kind = _mlKind;
+function addMasterValue(value, kind = _mlKind) {
     if (!canEditMasterList(kind)) { showToast('You do not have edit access to this list', 'warning'); return; }
     // Before the lists are in, "empty" is not known to be empty.
     if (window.cloud && window.cloud.subscribeMasterLists && !_loadedParts.has('masterLists')) { showToast('The list is still loading — try again in a moment', 'warning'); return; }
@@ -223,9 +231,7 @@ function addMasterValue(value) {
     if (v.length > 80) { showToast('Keep it under 80 characters', 'warning'); return; }
     const dup = masterMatch(kind, v);
     if (dup) { showToast(`Already in the list as "${dup}"`, 'info'); return; }
-    if (kind === 'damageType' && DAMAGE_TYPES.concat(Object.values(DAMAGE_TYPE_LABEL)).some(t => t.toLowerCase() === v.toLowerCase())) {
-        showToast(`"${v}" is already a built-in damage type`, 'info'); return;
-    }
+    if (masterBuiltIn(kind, v)) { showToast(`"${v}" is already a built-in ${MASTER_DEF[kind].label.toLowerCase()}`, 'info'); return; }
     if ((masterLists[kind] || []).length >= 500) { showToast('A list can hold at most 500 entries', 'warning'); return; }
     // Item Units: the first one added keeps the built-in nine beside it, so
     // adding "drum" does not take "pcs" away (they can still be removed).
@@ -283,6 +289,7 @@ function renameMasterValue(v) {
     if (!to || to === v) return;
     const clash = masterMatch(kind, to);
     if (clash && clash !== v) { showToast(`"${clash}" is already in the list — use Clean Up Values to merge into it`, 'warning'); return; }
+    if (masterBuiltIn(kind, to)) { showToast(`"${to}" is already a built-in ${MASTER_DEF[kind].label.toLowerCase()}`, 'warning'); return; }
     const uses = rec => !!rec && (_toolNorm(rec).toLowerCase() === v.toLowerCase() || _simKey(rec) === _simKey(v));
     let n = 0;
     if (kind === 'site') {
@@ -351,6 +358,11 @@ function renameMasterValue(v) {
             if (currentView === 'damage') renderDamageTable();
         }
         n = parts.length;
+    } else if (kind === 'projectType') {
+        if (!requireEdit('projects')) return;
+        const recs = projects.filter(p => !PJ_TYPES.some(t => t.key === p.type) && uses(p.type));
+        recs.forEach(p => _pjPush({ ...p, type: to, updatedAt: Date.now() }, null, p, 'Type'));
+        n = recs.length;
     }
     _saveMasterList(kind, (masterLists[kind] || []).map(x => (x === v ? to : x)), `Renamed "${v}" → "${to}"`);
     showToast(`Renamed to "${to}"${n ? ` — ${n} ${MASTER_USED_NOUN[kind]}(s) updated` : ''}`, 'success');
@@ -363,7 +375,7 @@ function dcNotInMasterLists() {
     MASTER_KINDS.forEach(kind => {
         // Damage types only add choices; a type outside the list is not wrong.
         // Job types live on reports that are often locked once approved.
-        if (kind === 'damageType' || kind === 'jobType' || kind === 'learnCategory' || kind === 'uom' || kind === 'jobCategory' || kind === 'department' || kind === 'ticketCategory' || !masterListActive(kind)) return;
+        if (kind === 'damageType' || kind === 'jobType' || kind === 'learnCategory' || kind === 'uom' || kind === 'jobCategory' || kind === 'department' || kind === 'ticketCategory' || kind === 'projectType' || !masterListActive(kind)) return;
         [...masterUsage(kind).entries()].filter(([v]) => !masterMatch(kind, v)).sort((a, b) => b[1] - a[1]).forEach(([v, n]) => {
             out.push(dc('master-luar', `${MASTER_DEF[kind].label}: ${v}`,
                 `${n} ${MASTER_USED_NOUN[kind]}(s) — not in the ${MASTER_DEF[kind].label} list`,

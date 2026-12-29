@@ -160,6 +160,58 @@ const { launch, BASE_URL } = require('./_env');
         const html = unitJobsProfileHtml(globalData.find(u => u.id === 'h2'));
         t('profil unit: job & project', [/Calibration/.test(html), /Camera AI — HE MNM/.test(html), /done/.test(html)], [true, true, true]);
 
+        // ---- 2.60.0: Type tambahan ----
+        const keepProjects = projects, keepUser = [currentUser, currentUserDoc];
+        const lists = [];
+        window.cloud.changeMasterList = (kind, change) => { lists.push([kind, change]); return ok(); };
+        projects = [{ id: 'pj_ty', name: 'Tower', type: 'heavy', status: 'active', start: '2026-10-01', end: '2027-01-30', createdByUid: 'o', target: { mode: 'count', count: 2, done: 0 }, updates: [] }];
+        const opts = id => [...document.querySelectorAll('#' + id + ' option')].map(o => o.value);
+        showAddProjectForm();
+        t('Type: tiga bawaan, tombol Add type tampil', [opts('pjType'), document.getElementById('pjTypeAddLink').style.display], [['agri', 'heavy', 'other'], '']);
+        toggleProjectTypeAdd(true);
+        document.getElementById('pjName').value = 'Repeater GPA'; document.getElementById('pjTypeNew').value = 'Radio & <b>Network</b>';
+        let nP = savedP.length; saveProject();
+        t('Type belum di-Add: project tidak tersimpan diam-diam', [savedP.length === nP, toasts.pop()], [true, 'Add the new type first, or cancel it']);
+        addProjectType(); await tick();
+        t('Type baru masuk master list dan langsung terpilih', [lists.pop(), document.getElementById('pjType').value, document.getElementById('pjTypeNewRow').style.display],
+            [['projectType', { add: ['Radio & <b>Network</b>'], remove: [] }], 'Radio & <b>Network</b>', 'none']);
+        toggleProjectTypeAdd(true); document.getElementById('pjTypeNew').value = 'precision - agriculture'; addProjectType();
+        t('nama bawaan tidak ditambah dobel, yang bawaan dipilih', [lists.length, document.getElementById('pjType').value], [0, 'agri']);
+        toggleProjectTypeAdd(true); document.getElementById('pjTypeNew').value = 'RADIO & <B>NETWORK</B>'; addProjectType();
+        t('sudah ada di daftar: dipilih, tidak dobel', [lists.length, document.getElementById('pjType').value], [0, 'Radio & <b>Network</b>']);
+        applyMasterListsSnapshot([{ id: 'projectType', values: ['Radio & <b>Network</b>', 'Drone'] }]);
+        t('daftar berubah saat form terbuka: pilihan tetap', [opts('pjType'), document.getElementById('pjType').value], [['agri', 'heavy', 'other', 'Drone', 'Radio & <b>Network</b>'], 'Radio & <b>Network</b>']);
+        document.getElementById('pjEnd').value = addDaysISO(toISODate(), 30);
+        _setPjMode('count'); document.getElementById('pjCountTarget').value = '3';
+        saveProject(); await tick(); closeProjectDetail();
+        const pt = projects.find(p => p.name === 'Repeater GPA');
+        t('project tersimpan dengan Type baru', [savedP[savedP.length - 1].type, pjTypeLabel(pt.type)], ['Radio & <b>Network</b>', 'Radio & <b>Network</b>']);
+        renderProjectsList();
+        t('kartu: Type tampil sebagai teks, bukan markup', [document.querySelectorAll('#pjList .pj-type b').length, [...document.querySelectorAll('#pjList .pj-type')].map(e => e.textContent).sort()], [0, ['Precision – Heavy Equipment', 'Radio & <b>Network</b>']]);
+        document.getElementById('pjTypeFilter').value = 'Radio & <b>Network</b>'; renderProjectsList();
+        t('filter Type tambahan', [document.getElementById('pjTypeFilter').value, [...document.querySelectorAll('#pjList .pj-card__name')].map(e => e.textContent)], ['Radio & <b>Network</b>', ['Repeater GPA']]);
+        document.getElementById('pjTypeFilter').value = ''; renderProjectsList();
+        // Master Lists: rename ikut ke project, hapus tidak mengubah project
+        openMasterLists('projectType');
+        t('Master Lists: jumlah pemakaian', /1 project/.test(document.getElementById('mlList').textContent), true);
+        const realPrompt = window.prompt;
+        window.prompt = () => 'Other'; renameMasterValue('Drone');
+        t('rename ke nama bawaan ditolak', masterLists.projectType.includes('Drone'), true);
+        window.prompt = () => 'Radio'; renameMasterValue('Radio & <b>Network</b>'); await tick();
+        window.prompt = realPrompt;
+        t('rename ikut ke project, yang lain tidak berubah', [masterLists.projectType, projects.map(p => p.type).sort()], [['Drone', 'Radio'], ['Radio', 'heavy']]);
+        removeMasterValue('Radio'); closeMasterLists();
+        editProject(projects.find(p => p.type === 'Radio').id);
+        t('Type yang dihapus dari daftar tetap dipegang project lama', [document.getElementById('pjType').value, masterLists.projectType], ['Radio', ['Drone']]);
+        closeProjectModal();
+        currentUser = { uid: 'k', email: 'k@x.id' };
+        currentUserDoc = { uid: 'k', role: 'staff', status: 'active', displayName: 'Kiki', access: { projects: 'own' } };
+        applyRoleGating(); showAddProjectForm();
+        t('own: memakai Type yang ada, tanpa Add type', [opts('pjType').includes('Drone'), document.getElementById('pjTypeAddLink').style.display], [true, 'none']);
+        closeProjectModal();
+        [currentUser, currentUserDoc] = keepUser; applyRoleGating();
+        projects = keepProjects; masterLists = { ...masterLists, projectType: [] }; toasts.length = 0; renderProjectsView();
+
         // ---- akses own / view ----
         currentUser = { uid: 'k', email: 'k@x.id' };
         currentUserDoc = { uid: 'k', role: 'staff', status: 'active', displayName: 'Kiki', access: { projects: 'own' } };
