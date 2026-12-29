@@ -703,6 +703,12 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   **Resources** (Learning Center, 3D Models, PDF Tools). Fleet, Admin dan hak akses tidak berubah. "Trafik
   Radio HT" kini bernama "Radio Traffic" di menu, judul halaman dan nama file ekspor.
 
+  **2.58.0 — Radio Traffic: grafik Talk Group dan Repeater** (dijaga `tests/radio_test.js`): halaman dibagi tab
+  Summary, Details dan Emergency. Summary berisi Talk Group Traffic (panggilan) dan Repeater Traffic (menit bicara)
+  dengan pilihan Hourly (rata-rata per hari), Daily, Weekly dan Monthly (jumlah). File ekspor radio tidak menyebut
+  repeater: owner memilih repeater dan slot tiap Talk Group lewat tombol Repeater; tersimpan di
+  `radioContacts/names`, tanpa perubahan rules.
+
   **2.55.4 — Leave, Inspection, Jobs, Purchase, Paddocks, Devices, Implements tidak menimpa orang lain**
   (dijaga `tests/partial_saves2_test.js`): jobs, purchase request, paddock dan jadwal inspeksi lewat
   `js/pending-edits.js`; approval leave/inspeksi/PR ditolak bila isinya berubah sejak dibaca; device dan
