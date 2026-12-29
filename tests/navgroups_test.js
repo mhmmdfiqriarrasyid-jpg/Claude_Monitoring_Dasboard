@@ -42,10 +42,12 @@ const { launch, BASE_URL } = require('./_env');
         onDataLoaded();
 
         // =============== susunan ===============
-        t('owner: semua grup', shownGroups(), ['(top)', 'Fleet', 'Operations', 'Admin']);
+        t('owner: semua grup', shownGroups(), ['(top)', 'Fleet', 'Work', 'Logistics', 'Resources', 'Admin']);
         t('atas: Dashboard dan Decision inbox', links('(top)'), ['Dashboard', 'Decision inbox']);
         t('Fleet: satu tautan per halaman', links('Fleet'), ['Units', 'Implements', 'COA', 'Damage', 'Inspection', 'Licenses']);
-        t('Operations: Team, Warehouse, Purchase Requests, Projects & Jobs dan Learning Center', links('Operations'), ['Team', 'Warehouse', 'BAST', 'Purchase Requests', 'Tickets', 'Projects & Jobs', 'Trafik Radio HT', 'Reports', 'Calendar', 'Learning Center', '3D Models', 'PDF Tools']);
+        t('Work: pekerjaan tim dan laporannya (2.57.0)', links('Work'), ['Projects & Jobs', 'Tickets', 'Team', 'Calendar', 'Reports', 'Radio Traffic']);
+        t('Logistics: diminta, masuk gudang, serah terima', links('Logistics'), ['Purchase Requests', 'Warehouse', 'BAST']);
+        t('Resources: materi dan alat bantu', links('Resources'), ['Learning Center', '3D Models', 'PDF Tools']);
         t('Admin: Users, Master lists, Notifications, Error log, Export log dan History', links('Admin'), ['Users', 'Master lists', 'Notifications', 'Error log', 'Export log', 'History']);
         t('tidak ada lagi tautan per kelompok', document.querySelectorAll('.sidebar [data-group]').length, 0);
         t('badge tetap di tautannya', ['decisionBadge', 'inspectionBadge', 'teamBadge'].map(id => document.getElementById(id).closest('.nav__link').dataset.view), ['leader', 'inspection', 'team']);
@@ -85,8 +87,8 @@ const { launch, BASE_URL } = require('./_env');
 
         // =============== per akun ===============
         as({ role: 'khl', access: { inspection: 'edit' } });
-        // Learning Center (2.12.0) is open to every active account, so Operations always shows.
-        t('teknisi alat berat: Fleet hanya Inspection', [shownGroups(), links('Fleet'), links('Operations')], [['(top)', 'Fleet', 'Operations'], ['Inspection'], ['Tickets', 'Trafik Radio HT', 'Learning Center', '3D Models', 'PDF Tools']]);
+        // Learning Center (2.12.0) is open to every active account, so Resources always shows; Logistics hides without Warehouse or Purchase access.
+        t('teknisi alat berat: Fleet hanya Inspection', [shownGroups(), links('Fleet'), links('Work'), links('Resources')], [['(top)', 'Fleet', 'Work', 'Resources'], ['Inspection'], ['Tickets', 'Radio Traffic'], ['Learning Center', '3D Models', 'PDF Tools']]);
         t('dan dashboard-nya alat berat', effectiveDashGroup(), 'heavy');
         t('bar bawah: hanya Home dan More', bar(), ['Home', 'More']);
         t('tanpa akses Decision inbox: lonceng tersembunyi', bell().hidden, true);
@@ -94,7 +96,9 @@ const { launch, BASE_URL } = require('./_env');
         t('staf pertanian: Implements dan Licenses, tanpa Inspection', links('Fleet'), ['Implements', 'COA', 'Licenses']);
         t('dan dashboard-nya pertanian', effectiveDashGroup(), 'tractor');
         as({ role: 'khl', access: { teamLog: 'edit' } });
-        t('akun Tim saja: Dashboard + Team, tanpa Fleet/Admin', [shownGroups(), links('(top)'), links('Operations')], [['(top)', 'Operations'], ['Dashboard'], ['Team', 'Tickets', 'Trafik Radio HT', 'Learning Center', '3D Models', 'PDF Tools']]);
+        t('akun Tim saja: Dashboard + Team, tanpa Fleet/Admin', [shownGroups(), links('(top)'), links('Work')], [['(top)', 'Work', 'Resources'], ['Dashboard'], ['Tickets', 'Team', 'Radio Traffic']]);
+        as({ role: 'staff', access: { history: 'view' } });
+        t('akun gudang: Logistics tampil (2.57.0)', (as({ role: 'staff', access: { warehouse: 'edit', purchase: 'own' } }), [shownGroups(), links('Logistics')]), [['(top)', 'Work', 'Logistics', 'Resources', 'Admin'], ['Purchase Requests', 'Warehouse', 'BAST']]);
         as({ role: 'staff', access: { history: 'view' } });
         t('History tetap terlihat walau bukan owner', links('Admin'), ['History']);
         as({ role: 'staff', access: { editUnits: 'view', damage: 'view', leader: 'view' } });

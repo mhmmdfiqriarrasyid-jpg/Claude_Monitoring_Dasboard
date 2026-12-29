@@ -2376,7 +2376,7 @@ function goNav(view, group) {
 // a button of their own in the bottom bar are reached through More, so More
 // lights up for them.
 // ---- Side menu categories open and close (2.51.0) ----
-// Fleet / Operations / Admin each fold like a dropdown under its heading. The category of the
+// Fleet / Work / Logistics / Resources / Admin each fold like a dropdown under its heading. The category of the
 // page on screen always stays open; what someone folded is remembered on this device. A folded
 // category shows the sum of its links' badges on its heading, so nothing waiting is hidden.
 const NAV_FOLD_KEY = 'otNavFolded';

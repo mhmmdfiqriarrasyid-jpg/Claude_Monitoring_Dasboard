@@ -450,7 +450,7 @@ async function exportRadio() {
         const line = [r.day, t, radioName(r.a), ...(owner ? [radioIdText(r.a)] : []), radioName(r.b), ...(owner ? [radioIdText(r.b)] : []), r.type, r.sec, r.n > 1 ? 'Ya' : '', f.status, f.note];
         for (let i = 0; i < r.n; i++) out.push(line);
     });
-    if (await exportXlsx(otFileName('Trafik-Radio-HT', { filtered: _radioFiltered() }), head, out, 'Trafik Radio HT', { filtered: _radioFiltered() })) showToast(`${_rtn(out.length)} panggilan diekspor`, 'success');
+    if (await exportXlsx(otFileName('Radio-Traffic', { filtered: _radioFiltered() }), head, out, 'Radio Traffic', { filtered: _radioFiltered() })) showToast(`${_rtn(out.length)} panggilan diekspor`, 'success');
 }
 
 // ---- Upload (owner) ----

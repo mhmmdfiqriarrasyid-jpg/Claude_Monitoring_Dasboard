@@ -166,7 +166,7 @@ const { launch, BASE_URL } = require('./_env');
         // ---------- ekspor ----------
         const out = []; window.exportXlsx = (name, head, rows) => { out.push({ name, head, rows }); return Promise.resolve(true); };
         await exportRadio();
-        t('ekspor owner: satu baris per panggilan, ada ID', [out[0].rows.length, out[0].head.includes('ID pemanggil'), out[0].rows.filter(r => r.includes('Ya')).length, /^OT_Trafik-Radio-HT_.*xlsx$/.test(out[0].name)], [12, true, 4, true]);
+        t('ekspor owner: satu baris per panggilan, ada ID', [out[0].rows.length, out[0].head.includes('ID pemanggil'), out[0].rows.filter(r => r.includes('Ya')).length, /^OT_Radio-Traffic_.*xlsx$/.test(out[0].name)], [12, true, 4, true]);
 
         // ---------- akun lain ----------
         idsAsked = 0; login(staff); navigateTo('radio'); await tick();
