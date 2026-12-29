@@ -5477,7 +5477,15 @@
                 <div class="form-grid">
                     <div class="form-group full-width"><label class="form-label" for="pjName">Project name</label>
                         <input class="form-input" id="pjName" maxlength="200" autocomplete="off" placeholder="e.g. Camera AI installation — Heavy Equipment MNM"></div>
-                    <div class="form-group"><label class="form-label" for="pjType">Type</label><select class="form-select" id="pjType"></select></div>
+                    <div class="form-group"><label class="form-label" for="pjType">Type
+                            <button type="button" class="lc-manage-link" id="pjTypeAddLink" onclick="toggleProjectTypeAdd(true)">Add type</button></label>
+                        <select class="form-select" id="pjType"></select>
+                        <div class="wl-unit-add" id="pjTypeNewRow" style="display:none">
+                            <input class="form-input" id="pjTypeNew" maxlength="80" autocomplete="off" aria-label="New project type" placeholder="New type"
+                                   onkeydown="if(event.key==='Enter'){event.preventDefault();addProjectType();}">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="addProjectType()"><i class="fas fa-plus" aria-hidden="true"></i> Add</button>
+                            <button type="button" class="btn-icon" aria-label="Cancel the new type" title="Cancel" onclick="toggleProjectTypeAdd(false)"><i class="fas fa-xmark"></i></button>
+                        </div></div>
                     <div class="form-group"><label class="form-label" for="pjCompany">Company</label><select class="form-select" id="pjCompany"></select></div>
                     <div class="form-group"><label class="form-label" for="pjStart">Start</label><input class="form-input" id="pjStart" type="date"></div>
                     <div class="form-group"><label class="form-label" for="pjEnd">Target finish</label><input class="form-input" id="pjEnd" type="date"></div>

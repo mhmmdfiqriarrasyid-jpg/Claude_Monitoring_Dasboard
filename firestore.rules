@@ -211,7 +211,7 @@ service cloud.firestore {
           || (kind == 'learnCategory' && canEditArea('learning'))
           || (kind == 'deviceType' && canEditArea('warehouse'))
           || (kind == 'uom' && canEditArea('purchase'))
-          || (kind in ['jobCategory', 'department'] && canEditArea('projects'))
+          || (kind in ['jobCategory', 'department', 'projectType'] && canEditArea('projects'))
           || (kind == 'ticketCategory' && canEditArea('tickets'));
     }
     // Paddocks (2.10.0): one list per company, chosen from in Daily Reports.

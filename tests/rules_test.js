@@ -813,6 +813,9 @@ async function check(name, p, expectOk) {
     await check('Foto project: own menyimpan', setDoc(doc(PJO, 'projectPhotos', 'p_own__p1'), { id: 'p_own__p1', ownerId: 'p_own', photo: 'sp:photos/projectPhotos/p_own__p1/a' }), true);
     await check('Foto project: view TIDAK bisa menyimpan', setDoc(doc(PJV, 'projectPhotos', 'ph2'), { id: 'ph2', photo: 'x' }), false);
     await check('Job Categories: editor projects menyimpan daftar', setDoc(doc(PJE, 'masterLists', 'jobCategory'), { id: 'jobCategory', values: ['Calibration'] }), true);
+    await check('Project Types: editor projects menyimpan daftar', setDoc(doc(PJE, 'masterLists', 'projectType'), { id: 'projectType', values: ['Radio & Network'] }), true);
+    await check('Project Types: own TIDAK bisa menyimpan daftar', setDoc(doc(PJO, 'masterLists', 'projectType'), { id: 'projectType', values: ['X'] }), false);
+    await check('Project Types: view TIDAK bisa menyimpan daftar', setDoc(doc(PJV, 'masterLists', 'projectType'), { id: 'projectType', values: ['X'] }), false);
     await check('Departments: own TIDAK bisa menyimpan daftar', setDoc(doc(PJO, 'masterLists', 'department'), { id: 'department', values: ['Workshop'] }), false);
     await check('Riwayat: akun own projects boleh mencatat history', setDoc(doc(PJO, 'history', 'h_pj'), { id: 'h_pj', timestamp: Date.now(), action: 'create', unitId: '', unitName: '[Project] RTK', field: 'Project', before: '', after: 'x',
         actorUid: 'pjO', actorEmail: 'pjO@x.id', actorName: 'O', actorRole: 'staff' }), true);

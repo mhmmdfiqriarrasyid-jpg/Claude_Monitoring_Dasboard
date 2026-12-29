@@ -52,7 +52,15 @@ function jobCategoryChoices() { return masterListActive('jobCategory') ? masterL
 function departmentChoices() { return masterListActive('department') ? masterLists.department.slice() : OT_DEPARTMENTS.slice(); }
 function isImplementJob(cat) { return /implement/i.test(cat || '') && !/remov/i.test(cat || ''); }
 function isImplementRemovalJob(cat) { return /implement/i.test(cat || '') && /remov/i.test(cat || ''); }
-function pjTypeLabel(k) { return (PJ_TYPES.find(t => t.key === k) || PJ_TYPES[2]).label; }
+// 2.60.0: a built-in type is saved as its key, one from the master list 'projectType' as its name.
+function pjTypeLabel(k) { return (PJ_TYPES.find(t => t.key === k) || {}).label || _toolNorm(k) || PJ_TYPES[2].label; }
+// `extra`: types that must be offered too (the one a project already has).
+function projectTypeOptions(extra = []) {
+    const own = [...new Set((masterLists.projectType || []).concat(extra.filter(k => k && !PJ_TYPES.some(t => t.key === k))))]
+        .sort((a, b) => a.localeCompare(b));
+    return PJ_TYPES.concat(own.map(v => ({ key: v, label: v })))
+        .map(t => `<option value="${escapeHtml(t.key)}">${escapeHtml(t.label)}</option>`).join('');
+}
 function pjStatusLabel(k) { return (PJ_STATUSES.find(t => t.key === k) || PJ_STATUSES[0]).label; }
 
 // ---- Progress and health ----
@@ -256,7 +264,12 @@ function getFilteredProjects() {
 }
 function renderProjectsList() {
     const tSel = document.getElementById('pjTypeFilter');
-    if (tSel && tSel.options.length < 2) tSel.insertAdjacentHTML('beforeend', PJ_TYPES.map(t => `<option value="${t.key}">${escapeHtml(t.label)}</option>`).join(''));
+    if (tSel) {
+        const cur = tSel.value;
+        tSel.innerHTML = '<option value="">All types</option>' + projectTypeOptions(projects.map(p => p.type));
+        tSel.value = cur;
+        if (tSel.selectedIndex < 0) tSel.value = '';
+    }
     const sSel = document.getElementById('pjStatusFilter');
     if (sSel && sSel.options.length < 3) sSel.insertAdjacentHTML('beforeend', PJ_STATUSES.map(t => `<option value="${t.key}">${escapeHtml(t.label)}</option>`).join(''));
     const cSel = document.getElementById('pjCompanyFilter');
@@ -307,13 +320,44 @@ function renderProjectsList() {
 let _pjFormBase = null;   // the project as it was when its form opened
 let _pjDepts = [], _pjUnits = [], _pjMilestones = [], _pjPrIds = [];
 function _pjFillSelects(rec) {
-    document.getElementById('pjType').innerHTML = PJ_TYPES.map(t => `<option value="${t.key}">${escapeHtml(t.label)}</option>`).join('');
+    document.getElementById('pjType').innerHTML = projectTypeOptions([rec && rec.type]);
+    toggleProjectTypeAdd(false);
     document.getElementById('pjStatus').innerHTML = PJ_STATUSES.map(t => `<option value="${t.key}">${escapeHtml(t.label)}</option>`).join('');
     const cos = companySuggestions().slice();
     if (rec && rec.company && !cos.includes(rec.company)) cos.push(rec.company);
     document.getElementById('pjCompany').innerHTML = '<option value="">Select company…</option>' + cos.sort((a, b) => a.localeCompare(b)).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     document.getElementById('pjPrGroup').style.display = canViewView('purchase') ? '' : 'none';
     _pjFillDatalists();
+}
+// ---- A new type, from the form itself (2.60.0) ----
+function toggleProjectTypeAdd(on) {
+    document.getElementById('pjTypeNewRow').style.display = on ? '' : 'none';
+    document.getElementById('pjType').style.display = on ? 'none' : '';
+    document.getElementById('pjTypeAddLink').style.display = !on && canEditMasterList('projectType') ? '' : 'none';
+    document.getElementById('pjTypeNew').value = '';
+    if (on) document.getElementById('pjTypeNew').focus();
+}
+function addProjectType() {
+    const v = _toolNorm(document.getElementById('pjTypeNew').value);
+    if (!v) { showToast('Type a project type name', 'warning'); return; }
+    addMasterValue(v, 'projectType');
+    // Added just now, already in the list, or a built-in one: choose it. Refused: keep what was typed.
+    const builtIn = PJ_TYPES.find(t => t.key === v.toLowerCase() || _simKey(t.label) === _simKey(v));
+    const pick = builtIn ? builtIn.key : masterMatch('projectType', v);
+    if (!pick) return;
+    toggleProjectTypeAdd(false);
+    document.getElementById('pjType').value = pick;
+    document.getElementById('pjType').focus();
+}
+// The master lists changed (here or on another device): the open form keeps its choice.
+function refreshProjectTypes() {
+    const sel = document.getElementById('pjType');
+    if (sel && document.getElementById('pjModal').classList.contains('open')) {
+        const cur = sel.value;
+        sel.innerHTML = projectTypeOptions([cur]);
+        sel.value = cur;
+    }
+    if (currentView === 'projects') renderProjectsList();
 }
 function showAddProjectForm() {
     if (!canAddProjects()) { showToast('You cannot add projects', 'warning'); return; }
@@ -440,6 +484,8 @@ function saveProject(event) {
     if (!canEditProjectRecord(existing)) { showToast('You cannot change this project', 'warning'); return; }
     const name = (document.getElementById('pjName').value || '').trim();
     if (!name) { showToast('Fill in the project name', 'warning'); document.getElementById('pjName').focus(); return; }
+    const newType = document.getElementById('pjTypeNew');
+    if (_toolNorm(newType.value)) { showToast('Add the new type first, or cancel it', 'warning'); newType.focus(); return; }
     const start = document.getElementById('pjStart').value, end = document.getElementById('pjEnd').value;
     if (!end) { showToast('Set the target finish date', 'warning'); return; }
     if (start && end < start) { showToast('The finish date is before the start', 'warning'); return; }
