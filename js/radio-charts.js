@@ -1,9 +1,9 @@
-// @part radio-charts — Radio Traffic: Talk Group / Repeater Traffic charts, page tabs, repeater per Talk Group
+// @part radio-charts — Radio Traffic: Talk Group / Repeater Traffic charts, time in use per hour, page tabs, repeater per Talk Group
 // ============================================================
 // RADIO TRAFFIC — SUMMARY CHARTS (2.58.0)
 // ------------------------------------------------------------
-// Two charts with one shape: a dashed curve per Talk Group (calls) or per
-// repeater (minutes spoken), the total as bars below, and the list of names at
+// Two charts with one shape: a dashed curve per Talk Group (calls, or minutes
+// since 2.59.0) or per repeater (minutes spoken), the total as bars below, and the list of names at
 // the side that gives a curve its colour. Hourly shows the AVERAGE PER DAY, so
 // a short and a long date range compare; Daily / Weekly / Monthly show sums.
 // A date without data is a gap, never zero; an incomplete week or month is
@@ -13,12 +13,17 @@
 // The call report does not say which repeater carried a call. The owner sets
 // repeater (rp) and slot (sl) per Talk Group; both live on its entry in
 // radioContacts/names.
+//
+// Time in use (2.59.0) = the sum of call durations. A call that runs past the
+// hour is split over both hours; calls at the same moment all count, and the
+// time with them counted once is shown apart.
 // ============================================================
 const RADIO_CHART_COLORS = ['#1757ac', '#d9480f', '#008a6e', '#101828', '#b0307e', '#7a5a00', '#6a3fd0', '#c01c28', '#4d7c0f', '#0e7490', '#7c4a2d', '#64748b'];
 const RADIO_CHART_DASHES = ['9 5', '3 4', '15 4 3 4'];   // the next one each time the colours start over
 const RADIO_REPEATERS_MAX = 10;
-const _rtc = { view: 'r', per: 'h', pick: { tg: null, rp: null }, rows: null, width: 0 };
-function _radioChartsReset() { Object.assign(_rtc, { view: 'r', per: 'h', pick: { tg: null, rp: null }, rows: null, width: 0 }); }
+const _radioChartsNew = () => ({ view: 'r', per: 'h', unit: 'c', pick: { tg: null, rp: null }, use: { from: 7, to: 8, sum: false }, rows: null, width: 0 });
+const _rtc = _radioChartsNew();
+function _radioChartsReset() { Object.assign(_rtc, _radioChartsNew()); }
 
 // ---- Periods (no DOM) ----
 function _radioAddDays(day, n) { return new Date(Date.parse(day + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
@@ -33,17 +38,50 @@ function radioBuckets(per, from, to, has) {
             : { k, days, all: new Date(Date.UTC(+k.slice(0, 4), +k.slice(5), 0)).getUTCDate(), label: month(k, { month: 'short', year: '2-digit' }), title: month(k, { month: 'long', year: 'numeric' }) });
 }
 function radioBucketKey(per, day, time) { return per === 'h' ? time.slice(0, 2) : per === 'd' ? day : per === 'w' ? _radioAddDays(day, -radioWeekday(day)) : day.slice(0, 7); }
+// Seconds of one call in each clock hour it touches: [[hour, seconds], …]. Past midnight it goes on at 00.
+function radioHourParts(t, sec) {
+    const out = [];
+    for (let at = +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6), end = at + sec; at < end;) {
+        const h = Math.floor(at / 3600), s = Math.min(end, (h + 1) * 3600) - at;
+        out.push([h % 24, s]); at += s;
+    }
+    return out;
+}
+// Per clock hour: sum = seconds of all calls, one = the same with simultaneous calls counted once, calls = calls started.
+function radioUsage(rows) {
+    const u = { sum: Array(24).fill(0), one: Array(24).fill(0), calls: Array(24).fill(0) }, last = new Map();
+    [...rows].sort((a, b) => (a.day + a.t < b.day + b.t ? -1 : a.day + a.t > b.day + b.t ? 1 : 0)).forEach(r => {
+        const at = +r.t.slice(0, 2) * 3600 + +r.t.slice(2, 4) * 60 + +r.t.slice(4, 6), end = at + r.sec, busy = Math.max(at, last.get(r.day) || 0);
+        u.calls[+r.t.slice(0, 2)] += r.n;
+        radioHourParts(r.t, r.sec).forEach(([h, s]) => { u.sum[h] += s * r.n; });
+        if (end <= busy) return;
+        const p = [busy / 3600, busy % 3600 / 60, busy % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join('');
+        radioHourParts(p, end - busy).forEach(([h, s]) => { u.one[h] += s; });
+        last.set(r.day, end);
+    });
+    return u;
+}
+// Seconds in words: "43 detik", "2 menit 43 detik", "15 jam 6 menit".
+function radioLama(sec) {
+    const s = Math.round(sec), m = Math.floor(s / 60), t = Math.round(s / 60);
+    if (s < 60) return `${s} detik`;
+    if (s < 3600) return `${m} menit${s % 60 ? ` ${s % 60} detik` : ''}`;
+    return `${_rtn(Math.floor(t / 60))} jam${t % 60 ? ` ${t % 60} menit` : ''}`;
+}
 // Fills x.h (per column) and x.n (whole range) for every series; `pick(row)` gives [series, amount] or null.
-function radioFillSeries(series, buckets, per, dates, rows, pick) {
+// timed: the amounts are minutes spoken, so Hourly splits a call over the hours it touches.
+function radioFillSeries(series, buckets, per, dates, rows, pick, timed) {
     const at = new Map(buckets.map((b, i) => [b.k, i])), keys = new Map();
     series.forEach(x => { x.n = 0; x.h = buckets.map(b => (b.days ? 0 : null)); });
     let left = 0;
     rows.forEach(r => {
         const p = pick(r);
         if (!p) { left += r.n; return; }
+        p[0].n += p[1];
+        if (timed && per === 'h') { radioHourParts(r.t, r.sec).forEach(([h, s]) => { p[0].h[h] += s * r.n / 60 / dates; }); return; }
         let k = per === 'h' ? r.t.slice(0, 2) : keys.get(r.day);
         if (!k) keys.set(r.day, k = radioBucketKey(per, r.day, r.t));
-        p[0].n += p[1]; p[0].h[at.get(k)] += p[1] / (per === 'h' ? dates : 1);
+        p[0].h[at.get(k)] += p[1] / (per === 'h' ? dates : 1);
     });
     series.sort((a, b) => b.n - a.n);
     return left;   // calls that belong to no series
@@ -101,20 +139,31 @@ function _radioRenderCharts(rows) {
     _rtc.width = panel.clientWidth;
     const per = _rtc.per, hr = per === 'h', from = _rt.from || _rt.min, to = _rt.to || _rt.max;
     const dates = radioDateSpan(from, to).filter(d => _rt.has.has(d)).length, B = radioBuckets(per, from, to, _rt.has);
-    const word = { h: 'jam', d: 'tanggal', w: 'minggu', m: 'bulan' }[per], busiest = `${word[0].toUpperCase()}${word.slice(1)} paling ramai`, avg = hr ? 'rata-rata ' : '', each = hr ? ' per hari' : '';
+    const word = { h: 'jam', d: 'tanggal', w: 'minggu', m: 'bulan' }[per], Word = word[0].toUpperCase() + word.slice(1), busiest = `${Word} paling ramai`, avg = hr ? 'rata-rata ' : '', each = hr ? ' per hari' : '';
     const when = b => ({ h: 'pukul ', d: 'pada ', w: 'pada minggu ', m: 'pada bulan ' })[per] + b.title, tail = hr ? `, dihitung dari ${_rtn(dates)} tanggal.` : '.';
     document.querySelectorAll('#rtPer button').forEach(b => b.setAttribute('aria-pressed', b.dataset.per === per));
     document.getElementById('rtPerSub').textContent = { h: `Rata-rata per hari di tiap jam, dari ${_rtn(dates)} tanggal yang punya data.`, d: 'Jumlah di tiap tanggal.', w: 'Jumlah di tiap minggu, Senin sampai Minggu.', m: 'Jumlah di tiap bulan.' }[per];
 
     const tg = radioTalkGroups(), byRef = new Map(tg.map(x => [x.id, x]));
-    const other = radioFillSeries(tg, B, per, dates, _rtc.rows, r => byRef.has(r.b) ? [byRef.get(r.b), r.n] : null);
-    _radioChart('tg', tg, B, {
+    const dur = _rtc.unit === 'd', calls = new Map();
+    const other = radioFillSeries(tg, B, per, dates, _rtc.rows, r => { calls.set(r.b, (calls.get(r.b) || 0) + r.n); return byRef.has(r.b) ? [byRef.get(r.b), dur ? r.sec * r.n / 60 : r.n] : null; }, dur);
+    if (dur) tg.forEach(x => { x.sub = `${_rtn(calls.get(x.id) || 0)} panggilan`; });
+    document.querySelectorAll('#rtTgBy button').forEach(b => b.setAttribute('aria-pressed', b.dataset.by === _rtc.unit));
+    const left = other ? `${_rtn(other)} panggilan ke perorangan atau nomor tanpa nama tidak masuk grafik ini.` : '';
+    _radioChart('tg', tg, B, dur ? {
+        fmt: _radioMinutes, unit: 'menit', head: 'Menit', none: 'Tidak ada waktu bicara ke Talk Group pada filter ini.',
+        title: hr ? 'Rata-rata menit pemakaian per hari, tiap Talk Group' : `Menit pemakaian per ${word}, tiap Talk Group`, total: hr ? 'Semua Talk Group, rata-rata menit per hari' : `Total menit semua Talk Group per ${word}`,
+        lead: (x, b, v) => `${Word} paling lama terpakai: <b>${b.title}</b>, ${avg}<b>${v} menit</b>${each}. Talk Group paling lama memakai: <b>${escapeHtml(x.name)}</b>, total ${radioLama(x.n * 60)}.`,
+        example: (x, b, v) => `${when(b)} ${escapeHtml(x.name)} memakai radio ${avg}${v} menit${each}${tail}`,
+        how: ['Talk Group yang dipilih di daftar. Awalnya 3 yang paling lama memakai.', 'Talk Group lainnya. Tekan namanya untuk memberi warna.', `${hr ? 'Rata-rata menit pemakaian per hari' : 'Menit pemakaian'} di ${word} itu. Titik besar adalah puncaknya, dua warna berarti nilainya sama.`, 'Semua Talk Group digabung. Merah lama terpakai, hijau sebentar.'],
+        notes: ['Yang dijumlahkan adalah durasi panggilan, tanpa jeda diam di antaranya.', left]
+    } : {
         fmt: _rtn, unit: 'panggilan', head: 'Total', none: 'Tidak ada panggilan ke Talk Group pada filter ini.',
         title: hr ? 'Rata-rata panggilan per hari, tiap Talk Group' : `Panggilan per ${word}, tiap Talk Group`, total: hr ? 'Semua Talk Group, rata-rata per hari' : `Total semua Talk Group per ${word}`,
         lead: (x, b, v) => `${busiest}: <b>${b.title}</b>, ${avg}<b>${v} panggilan</b>${each}. Talk Group terbanyak: <b>${escapeHtml(x.name)}</b>, total ${_rtn(x.n)} panggilan.`,
         example: (x, b, v) => `${when(b)} ada ${avg}${v} panggilan${each} ke ${escapeHtml(x.name)}${tail}`,
         how: ['Talk Group yang dipilih di daftar. Awalnya 3 yang terbanyak.', 'Talk Group lainnya. Tekan namanya untuk memberi warna.', `${hr ? 'Rata-rata panggilan per hari' : 'Jumlah panggilan'} di ${word} itu. Titik besar adalah puncaknya, dua warna berarti nilainya sama.`, 'Semua Talk Group digabung. Merah ramai, hijau sepi.'],
-        notes: [other ? `${_rtn(other)} panggilan ke perorangan atau nomor tanpa nama tidak masuk grafik ini.` : '']
+        notes: [left]
     });
 
     const all = radioRepeaters(), set = all.length > 0, only = +document.getElementById('rtRp').value;
@@ -127,9 +176,9 @@ function _radioRenderCharts(rows) {
     const noRp = radioFillSeries(rp, B, per, dates, _rtc.rows, r => {
         const m = radioRepeater(r.b), x = m && byNo.get(m.rp);
         if (!x) return null;
-        x.slots[m.sl][+r.t.slice(0, 2)] += r.sec * r.n / 60;
+        radioHourParts(r.t, r.sec).forEach(([h, s]) => { x.slots[m.sl][h] += s * r.n / 60; });
         return [x, r.sec * r.n / 60];
-    });
+    }, true);
     const sum = a => a.reduce((n, v) => n + v, 0), whole = sum(rp.map(x => x.n));
     rp.forEach(x => { x.sub = [1, 2, 0].map(s => [s, sum(x.slots[s])]).filter(([s, v]) => s || v).map(([s, v]) => `${s ? `Slot ${s}` : 'Tanpa slot'}: ${_radioMinutes(v)}`).join(' · '); });
     const top = rp.flatMap(x => [1, 2].map(s => { const v = Math.max(...x.slots[s]); return { x, s, v, h: x.slots[s].indexOf(v) }; })).sort((a, b) => b.v - a.v)[0];
@@ -188,7 +237,37 @@ function _radioChart(key, S, B, o) {
     $('How').innerHTML = ['Garis berwarna', 'Garis abu-abu', 'Titik', 'Batang'].map((t, i) => `<div><svg viewBox="0 0 34 18" aria-hidden="true">${icon[i]}</svg><span><b>${t}</b>${o.how[i]}</span></div>`).join('') + notes.map(n => `<p>${n}</p>`).join('');
 }
 
+// ---- Time in use per hour (Details) ----
+const _rtJam = h => `${String(h).padStart(2, '0')}.00`;
+function _radioRenderUsage(rows) {
+    const $ = id => document.getElementById('rtUse' + id), { from, to, sum } = _rtc.use, table = _rt.table.u, phone = window.innerWidth < 640;
+    const u = radioUsage(rows), dates = radioDateSpan(_rt.from || _rt.min, _rt.to || _rt.max).filter(d => _rt.has.has(d)).length;
+    const add = a => a.slice(from, to).reduce((n, v) => n + v, 0), all = add(u.sum), calls = add(u.calls), perDay = calls / dates;
+    const opts = (a, n, v) => Array.from({ length: n }, (_, i) => `<option value="${a + i}"${a + i === v ? ' selected' : ''}>${_rtJam(a + i)}</option>`).join('');
+    $('From').innerHTML = opts(0, 24, from); $('To').innerHTML = opts(from + 1, 24 - from, to);
+    $('Out').innerHTML = [['day', 'Rata-rata per hari', radioLama(all / dates), `${perDay % 1 && perDay < 10 ? _rt1(perDay) : _rtn(Math.round(perDay))} panggilan per hari`], ['sum', 'Total', radioLama(all), `${_rtn(calls)} panggilan, ${_rtn(dates)} tanggal`],
+        ['one', 'Yang bersamaan dihitung sekali', radioLama(add(u.one)), 'total saat ada yang memakai radio']].map(k => `<div data-use="${k[0]}"><small>${k[1]}</small><b>${k[2]}</b><small>${k[3]}</small></div>`).join('');
+    $('By').hidden = table;
+    $('By').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.by === 'sum') === sum));
+    const V = u.sum.map(s => s / 60 / (sum ? 1 : dates)), max = Math.max(...V), peak = V.indexOf(max), top = _radioAxisTop(max), short = x => (phone ? x.replace('menit', 'mnt').replace('detik', 'dtk') : x);
+    $('Plot').innerHTML = table
+        ? _rtTable(['Jam', 'Panggilan', phone ? 'Per hari' : 'Rata-rata per hari', 'Total'], u.sum.map((s, h) => [phone ? `${_rtJam(h).slice(0, 2)}–${_rtJam(h + 1).slice(0, 2)}` : `${_rtJam(h)}–${_rtJam(h + 1)}`, _rtn(u.calls[h]), short(radioLama(s / dates)), short(radioLama(s))].map(x => `<span class="rt-nowrap">${x}</span>`)))
+        : _rtColumns(top, V.map((v, h) => {
+            const text = `Pukul ${_rtJam(h)}–${_rtJam(h + 1)}\n${radioLama(u.sum[h] / dates)} per hari\nTotal ${radioLama(u.sum[h])}\n${_rtn(u.calls[h])} panggilan`, on = h >= from && h < to;
+            return `<i tabindex="0" role="button" aria-pressed="${on}" data-h="${h}" aria-label="${text.replace(/\n/g, ', ')}" data-rt-tip="${text}"><u style="height:${v / top * 100}%;background:${radioHue(max ? v / max : 0)}">${max && h === peak ? `<b class="rt-nowrap">${_rt1(v)} mnt</b>` : ''}</u></i>`;
+        }).join(''), V.map((_, h) => `<span${h >= from && h < to ? ' class="on"' : ''}>${phone && h % 3 ? '' : _rtJam(h).slice(0, 2)}</span>`).join(''), ' mnt');
+    $('Note').textContent = `${table ? '' : 'Tekan satu batang untuk memilih jamnya. '}Panggilan yang melewati batas jam dibagi: bagian sebelum pukul 08.00 masuk ke jam 07, sisanya ke jam 08.`;
+}
+// Which hours: a new start keeps the length of the span; one bar = that hour.
+function radioUse(change) {
+    const u = _rtc.use, long = u.to - u.from;
+    Object.assign(u, change);
+    if ('from' in change && !('to' in change)) u.to = Math.min(24, u.from + long);
+    _radioRenderUsage(_rtc.rows);
+}
+
 // ---- Buttons ----
+function radioUnit(unit) { _rtc.unit = unit; _radioRenderCharts(); }
 function radioPeriod(per) { _rtc.per = per; _radioRenderCharts(); }
 // id = one name; 'all' = colour every one; nothing = back to the three busiest.
 function radioPick(key, id) {
@@ -265,6 +344,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const v = ['r', 'd', 'e'][(['r', 'd', 'e'].indexOf(_rtc.view) + step + 3) % 3];
         radioView(v); document.getElementById('rtNav-' + v).focus();
     });
+    const bars = document.getElementById('rtUsePlot'), pickHour = e => {
+        const b = e.target.closest('[data-h]');
+        if (!b || (e.key && e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        const h = +b.dataset.h;
+        radioUse({ from: h, to: h + 1 });
+        bars.querySelector(`[data-h="${h}"]`).focus({ preventScroll: true });
+    };
+    bars.addEventListener('click', pickHour); bars.addEventListener('keydown', pickHour);
     // Pointing at a name brings its curve forward.
     [['rtTg', 'rtTgList'], ['rtRpChart', 'rtRpList']].forEach(([box, list]) => {
         const show = id => {

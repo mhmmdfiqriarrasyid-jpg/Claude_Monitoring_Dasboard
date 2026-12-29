@@ -2624,8 +2624,7 @@
                         <p class="rt-mute" id="rtPerSub"></p>
                     </div>
                     <section class="rt-card rt-chart" id="rtTg">
-                        <h2>Talk Group Traffic</h2>
-                        <p class="rt-lead" id="rtTgLead"></p>
+                        <div class="rt-head rt-head--by"><div><h2>Talk Group Traffic</h2><p class="rt-lead" id="rtTgLead"></p></div><div class="rt-tabs" id="rtTgBy" role="group" aria-label="Yang dihitung"><button type="button" data-by="c" aria-pressed="true" onclick="radioUnit('c')">Calls</button><button type="button" data-by="d" aria-pressed="false" onclick="radioUnit('d')">Duration</button></div></div>
                         <div class="rt-chart__grid"><div id="rtTgPlot"></div><div><div class="rt-list__head"><span>Tekan nama untuk memberi warna</span><b id="rtTgUnit"></b></div><div class="rt-list__acts"><button type="button" class="rt-link" id="rtTgAll" onclick="radioPick('tg', 'all')">Warnai semua</button><button type="button" class="rt-link" id="rtTgTop" onclick="radioPick('tg')">3 teratas saja</button></div><div id="rtTgList"></div></div></div>
                         <p class="rt-example" id="rtTgExample"></p>
                         <div class="rt-how" id="rtTgHow"></div>
@@ -2643,6 +2642,16 @@
                 </div>
                 <div role="tabpanel" id="rtPanel-d" aria-labelledby="rtNav-d" hidden>
                 <section class="rt-card"><div class="rt-head"><div><h2>Panggilan per jam</h2><p id="rtHourSub"></p></div><button type="button" class="btn btn-secondary btn-sm" aria-pressed="false" onclick="radioToggleTable('h', this)"><i class="fas fa-table" aria-hidden="true"></i> Tabel</button></div><div id="rtHour"></div></section>
+                <section class="rt-card rt-use">
+                    <div class="rt-head"><div><h2>Lama pemakaian per jam</h2><p>Jumlah durasi semua panggilan pada tiap jam, mengikuti filter di atas.</p></div><button type="button" class="btn btn-secondary btn-sm" aria-pressed="false" onclick="radioToggleTable('u', this)"><i class="fas fa-table" aria-hidden="true"></i> Tabel</button></div>
+                    <div class="rt-use__box">
+                        <div class="rt-use__pick"><label for="rtUseFrom">Dari jam<select class="form-select" id="rtUseFrom" onchange="radioUse({ from: +this.value })"></select></label><label for="rtUseTo">Sampai jam<select class="form-select" id="rtUseTo" onchange="radioUse({ to: +this.value })"></select></label></div>
+                        <div class="rt-use__out" id="rtUseOut" aria-live="polite"></div>
+                    </div>
+                    <div class="rt-tabs" id="rtUseBy" role="group" aria-label="Cara hitung"><button type="button" data-by="day" aria-pressed="true" onclick="radioUse({ sum: false })">Rata-rata per hari</button><button type="button" data-by="sum" aria-pressed="false" onclick="radioUse({ sum: true })">Total</button></div>
+                    <div id="rtUsePlot"></div>
+                    <p class="rt-mute" id="rtUseNote"></p>
+                </section>
                 <section class="rt-card"><div class="rt-head"><div><h2>Panggilan harian</h2><p>Merah berarti ramai, hijau berarti sepi. Arsiran berarti tidak ada data, bukan nol panggilan.</p></div><button type="button" class="btn btn-secondary btn-sm" aria-pressed="false" onclick="radioToggleTable('d', this)"><i class="fas fa-table" aria-hidden="true"></i> Tabel</button></div><div id="rtDaily"></div></section>
                 <section class="rt-card"><div class="rt-head"><div><h2>Hari dan jam</h2><p>Jumlah panggilan. Merah berarti ramai, hijau berarti sepi atau kosong.</p></div></div><div id="rtHeat"></div><div class="rt-key">Kosong<i></i>Penuh</div></section>
                 <section class="rt-card"><div class="rt-head"><div><h2>Peringkat Talk Group</h2><p>Talk Group yang dipanggil. Data ini tidak menunjukkan asal tim pemanggil.</p></div></div><div class="rt-rank" id="rtRank"></div></section>

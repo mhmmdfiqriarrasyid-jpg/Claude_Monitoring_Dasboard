@@ -161,22 +161,17 @@ function radioDayDoc(day, map) {
 
 // ---- Figures ----
 function radioStats(rows) {
-    const s = { total: 0, zero: 0, twin: 0, hours: Array(24).fill(0), days: new Map(), week: Array.from({ length: 7 }, () => Array(24).fill(0)), callees: new Map() };
-    let sum = 0; const secs = [];
+    const s = { total: 0, sec: 0, zero: 0, twin: 0, hours: Array(24).fill(0), days: new Map(), week: Array.from({ length: 7 }, () => Array(24).fill(0)), callees: new Map() };
     rows.forEach(r => {
         const h = +r.t.slice(0, 2);
-        s.total += r.n; sum += r.sec * r.n; s.hours[h] += r.n; s.week[radioWeekday(r.day)][h] += r.n; s.twin += r.n - 1;
+        s.total += r.n; s.sec += r.sec * r.n; s.hours[h] += r.n; s.week[radioWeekday(r.day)][h] += r.n; s.twin += r.n - 1;
         if (!r.sec) s.zero += r.n;
-        for (let i = 0; i < r.n; i++) secs.push(r.sec);
         const d = s.days.get(r.day) || { n: 0, first: r.t, last: r.t };
         d.n += r.n; if (r.t < d.first) d.first = r.t; if (r.t > d.last) d.last = r.t; s.days.set(r.day, d);
         const c = s.callees.get(r.b) || { n: 0, sec: 0 };
         c.n += r.n; c.sec += r.sec * r.n; s.callees.set(r.b, c);
     });
-    secs.sort((x, y) => x - y);
-    const m = secs.length >> 1;
-    s.avg = s.total ? sum / s.total : 0;
-    s.median = !secs.length ? 0 : secs.length % 2 ? secs[m] : (secs[m - 1] + secs[m]) / 2;
+    s.avg = s.total ? s.sec / s.total : 0;
     s.peak = s.hours.indexOf(Math.max(...s.hours));
     return s;
 }
@@ -194,7 +189,7 @@ function radioHue(v) {
 
 // ---- State ----
 const _rt = { state: 'load', why: '', unsubs: [], started: false, limit: RADIO_DAYS_STEP, days: null, names: null, ids: null, follow: new Map(),
-    rows: [], has: new Set(), min: '', max: '', from: '', to: '', table: { h: false, d: false }, tab: 'e', upload: null, busy: false, emStale: false };
+    rows: [], has: new Set(), min: '', max: '', from: '', to: '', table: { h: false, d: false, u: false }, tab: 'e', upload: null, busy: false, emStale: false };
 
 function stopRadio() {
     _radioChartsReset();
@@ -339,8 +334,8 @@ function _rtTip(text, cls) { return `tabindex="0" role="img" aria-label="${escap
 function _rtTable(head, body) {
     return `<div class="rt-tb"><table class="rt-table"><thead><tr>${head.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
-function _rtColumns(top, bars, labels) {
-    return `<div class="rt-plot"><div class="rt-y"><span>${_rtn(top)}</span><span>${_rtn(top / 2)}</span><span>0</span></div><div class="rt-bars">${bars}</div><div class="rt-x">${labels}</div></div>`;
+function _rtColumns(top, bars, labels, unit = '') {
+    return `<div class="rt-plot"><div class="rt-y"><span>${_rtn(top)}${unit}</span><span>${_rtn(top / 2)}${unit}</span><span>0</span></div><div class="rt-bars">${bars}</div><div class="rt-x">${labels}</div></div>`;
 }
 function _radioRenderBody() {
     const $ = id => document.getElementById(id), rows = radioRows(), s = radioStats(rows), on = _radioFiltered(), phone = window.innerWidth < 640;
@@ -353,6 +348,7 @@ function _radioRenderBody() {
     $('rtNone').hidden = s.total > 0; $('rtBody').hidden = !s.total;
     if (!s.total) return;
 
+    const dataDates = radioDateSpan(_rt.from || _rt.min, _rt.to || _rt.max).filter(d => _rt.has.has(d)).length;
     const teams = radioTeams(s), top = teams[0], em = rows.filter(r => r.type === RADIO_EMERGENCY);
     const open = _rtCount(em.filter(r => radioFollow(r).status === RADIO_STATUS[0]));
     $('rtKpi').innerHTML = [
@@ -360,12 +356,13 @@ function _radioRenderBody() {
         ['peak', 'Jam tersibuk', _rtHour(s.peak), `${_rtn(s.hours[s.peak])} panggilan`, 1],
         ['team', 'Talk Group teratas', top.ref === '*' ? 'Bukan Talk Group' : escapeHtml(radioName(top.ref)), `${_rtn(top.n)} panggilan (${pct(top.n)})`, 1],
         ['avg', 'Rata-rata durasi', `${_rt1(s.avg)} detik`, 'per panggilan tercatat'],
-        ['median', 'Median durasi', `${s.median % 1 ? _rt1(s.median) : s.median} detik`, 'nilai tengah durasi'],
+        ['use', 'Total pemakaian', radioLama(s.sec), `rata-rata ${radioLama(s.sec / dataDates)} per hari`, 1],
         ['em', 'Panggilan darurat', _rtn(_rtCount(em)), `${_rtn(open)} belum dicek`]
     ].map(k => `<div data-kpi="${k[0]}"${k[4] ? ' class="rt-kpi--text"' : ''}><small>${k[1]}</small><b>${k[2]}</b><small>${k[3]}</small></div>`).join('');
 
     _radioBadge(open);
     _radioRenderCharts(rows);
+    _radioRenderUsage(rows);
 
     // Per hour
     const hm = s.hours[s.peak], ht = _rtNice(hm);

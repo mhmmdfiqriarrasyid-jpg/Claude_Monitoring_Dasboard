@@ -1,6 +1,7 @@
 // 2.56.0 — Trafik Radio HT (js/radio.js): baca CSV, cegah data dobel, angka,
 // filter, tindak lanjut darurat, dispatcher, dan ID yang hanya untuk owner.
 // 2.58.0 (js/radio-charts.js): tab, grafik Talk Group / Repeater, periode, repeater per Talk Group.
+// 2.59.0: lama pemakaian (Calls / Duration, per jam di Details).
 // Semua nama, ID dan angka di sini karangan.
 const { launch, BASE_URL } = require('./_env');
 
@@ -76,8 +77,8 @@ const { launch, BASE_URL } = require('./_env');
         txRuns = 1;
         t('tersimpan per tanggal; dialog tertutup', [Object.keys(db.days).sort(), db.days['2026-01-05'].calls, db.days['2026-01-07'].calls, $('radioUploadModal').classList.contains('open')], [['2026-01-05', '2026-01-07'], 5, 5, false]);
         const kpi = k => document.querySelector('#rtKpi [data-kpi="' + k + '"] b').textContent;
-        const all = () => ['total', 'peak', 'team', 'avg', 'median', 'em'].map(kpi);
-        const first = ['10', '09.00–09.59', 'Tim Mawar', '10,0 detik', '9 detik', '1'];
+        const all = () => ['total', 'peak', 'team', 'avg', 'use', 'em'].map(kpi);
+        const first = ['10', '09.00–09.59', 'Tim Mawar', '10,0 detik', '1 menit 40 detik', '1'];
         t('kartu ringkasan', all(), first);
         t('kembar dan 0 detik disebut', [/2 baris kembar/.test($('rtSum').textContent), /1 panggilan 0 detik/.test($('rtSum').textContent)], [true, true]);
 
@@ -177,6 +178,13 @@ const { launch, BASE_URL } = require('./_env');
         t('kurva tidak melampaui data', [Math.min(...ys) >= -.01, Math.max(...ys) <= 90.01], [true, true]);
         t('kurva putus di tanggal tanpa data dan tidak digambar di nol', [radioRuns([1, 2, null, 3, 4], (n, i) => [i, n]).split('M').length - 1, radioRuns([0, 0, 0], (n, i) => [i, n]), radioRuns([1, 0, 0, 0, 2], (n, i) => [i, n]).split('M').length - 1], [2, '', 2]);
 
+        // ---------- lama pemakaian: hitungan ----------
+        t('panggilan dibagi di batas jam, lewat tengah malam lanjut ke 00', [radioHourParts('075950', 20), radioHourParts('235955', 10), radioHourParts('065900', 3720), radioHourParts('080000', 0)], [[[7, 10], [8, 10]], [[23, 5], [0, 5]], [[6, 60], [7, 3600], [8, 60]], []]);
+        const uRow = (day, t, sec, n = 1) => ({ day, t, sec, n }), use = radioUsage([uRow('2026-01-05', '075950', 20), uRow('2026-01-05', '075955', 30), uRow('2026-01-05', '075957', 2), uRow('2026-01-05', '090000', 10, 3), uRow('2026-01-06', '075950', 5)]);
+        t('jumlah durasi per jam (7: 10+5+2+5, 8: 10+25, 9: 3 x 10)', [use.sum[7], use.sum[8], use.sum[9], use.calls[7]], [22, 35, 30, 4]);
+        t('yang bersamaan dihitung sekali, tanggal lain tidak dianggap bersamaan', [use.one[7], use.one[8], use.one[9]], [15, 25, 10]);
+        t('lama dalam kata', [0, 43.4, 59.6, 163, 3600, 54334].map(radioLama), ['0 detik', '43 detik', '1 menit', '2 menit 43 detik', '1 jam', '15 jam 6 menit']);
+
         // ---------- grafik Summary: halaman ----------
         const shown = () => ['r', 'd', 'e'].filter(k => !$('rtPanel-' + k).hidden).join('');
         radioView('r'); t('tab Summary; tanpa angka bila semua darurat sudah dicek', [shown(), $('rtNav-r').getAttribute('aria-selected'), $('rtNavBadge').hidden], ['r', 'true', true]);
@@ -199,6 +207,27 @@ const { launch, BASE_URL } = require('./_env');
         radioPick('tg', mawar); t('lepas warna: garisnya jadi abu-abu, tidak hilang', [lines(), grey(), list('rtTgList')[0][2]], [2, 1, 'false']);
         radioPick('tg', 'all'); t('warnai semua', [lines(), grey(), $('rtTgAll').disabled], [3, 0, true]);
         radioPick('tg'); t('kembali ke 3 teratas', [lines(), $('rtTgTop').disabled], [3, true]);
+
+        // ---------- lama pemakaian: halaman ----------
+        const useOut = () => [...document.querySelectorAll('#rtUseOut [data-use]')].map(x => x.querySelector('b').textContent), hourSec = (a, b) => _rt.rows.reduce((n, r) => n + radioHourParts(r.t, r.sec).reduce((m, [h, s]) => m + (h >= a && h < b ? s * r.n : 0), 0), 0), total = _rt.rows.reduce((n, r) => n + r.sec * r.n, 0);
+        radioUnit('d');
+        const mine = _rt.rows.filter(r => r.b === mawar).reduce((n, r) => n + r.sec * r.n, 0);
+        t('Duration: menit di daftar, jumlah panggilan di bawah nama', [$('rtTgUnit').textContent, list('rtTgList')[0].slice(0, 2), $('rtTgList').querySelector('small').textContent, document.querySelector('#rtTgBy [data-by="d"]').getAttribute('aria-pressed')], ['Menit', ['Tim Mawar', _rt1(mine / 60)], '7 panggilan', 'true']);
+        t('Duration: tooltip dan contoh membaca memakai menit', [/^Total: [\\d,]+ menit per hari$/.test(tipAt('rtTgPlot', 9)[1]), /Tim Mawar memakai radio rata-rata [\\d,]+ menit per hari/.test($('rtTgExample').textContent)], [true, true]);
+        radioPeriod('w'); t('Duration ikut periode', /^Total: [\\d,]+ menit$/.test(tipAt('rtTgPlot', 0)[2]), true); radioPeriod('h');
+        radioUnit('c'); t('kembali ke Calls', [$('rtTgUnit').textContent, $('rtTgList').querySelector('small')], ['Total', null]);
+        radioView('d');
+        t('awal: jam 07 sampai 08', [$('rtUseFrom').value, $('rtUseTo').value, useOut()[1]], ['7', '8', radioLama(hourSec(7, 8))]);
+        $('rtUseFrom').value = '9'; $('rtUseFrom').onchange();
+        t('jam awal digeser: lebar rentang tetap', [$('rtUseTo').value, useOut().slice(0, 2)], ['10', [radioLama(hourSec(9, 10) / 2), radioLama(hourSec(9, 10))]]);
+        $('rtUseFrom').value = '0'; $('rtUseFrom').onchange(); $('rtUseTo').value = '24'; $('rtUseTo').onchange();
+        t('00 sampai 24 = kartu Total pemakaian', [useOut()[1], kpi('use')], [radioLama(total), radioLama(total)]);
+        $('rtUseFrom').value = '23'; $('rtUseFrom').onchange(); t('jam akhir tidak lewat 24', [$('rtUseTo').value, $('rtUseTo').options.length], ['24', 1]);
+        const bar = h => $('rtUsePlot').querySelector('[data-h="' + h + '"]');
+        bar(9).click(); t('tekan batang memilih jamnya', [$('rtUseFrom').value, $('rtUseTo').value, bar(9).getAttribute('aria-pressed'), document.activeElement === bar(9)], ['9', '10', 'true', true]);
+        bar(10).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); t('Enter juga', $('rtUseFrom').value, '10');
+        radioToggleTable('u', document.querySelector('.rt-use .rt-head button')); t('tabel per jam', [$('rtUsePlot').querySelectorAll('tbody tr').length, $('rtUseBy').hidden], [24, true]);
+        radioToggleTable('u', document.querySelector('.rt-use .rt-head button')); radioView('r');
 
         // ---------- repeater per Talk Group ----------
         t('belum diatur: ajakan, filter Repeater disembunyikan', [$('rtRpChart').hidden, /Atur repeater/.test($('rtRpNone').textContent), $('rtRp').closest('label').hidden], [true, true, true]);
