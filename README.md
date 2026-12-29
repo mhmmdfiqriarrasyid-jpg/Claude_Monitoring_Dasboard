@@ -703,6 +703,12 @@ Suite-nya: `team_logic`, `roles_test`, `company_test`, `adjust_test`,
   **Resources** (Learning Center, 3D Models, PDF Tools). Fleet, Admin dan hak akses tidak berubah. "Trafik
   Radio HT" kini bernama "Radio Traffic" di menu, judul halaman dan nama file ekspor.
 
+  **2.59.0 — Radio Traffic: lama pemakaian** (dijaga `tests/radio_test.js`): Talk Group Traffic punya pilihan
+  Calls / Duration, kartu "Total pemakaian" menggantikan "Median durasi", dan tab Details punya bagian "Lama
+  pemakaian per jam" (pilih dari jam berapa sampai jam berapa; rata-rata per hari, total, dan yang bersamaan
+  dihitung sekali). Yang dijumlahkan adalah durasi panggilan. Panggilan yang melewati batas jam dibagi ke dua jam,
+  juga di grafik Repeater Traffic Hourly.
+
   **2.58.0 — Radio Traffic: grafik Talk Group dan Repeater** (dijaga `tests/radio_test.js`): halaman dibagi tab
   Summary, Details dan Emergency. Summary berisi Talk Group Traffic (panggilan) dan Repeater Traffic (menit bicara)
   dengan pilihan Hourly (rata-rata per hari), Daily, Weekly dan Monthly (jumlah). File ekspor radio tidak menyebut
